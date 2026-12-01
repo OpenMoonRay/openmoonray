@@ -2,7 +2,7 @@ name: Snap
 
 on:
   push:
-    branches: [ubuntu24]
+    branches: [ubuntu26]
     tags: ['*']
   workflow_dispatch:
 
@@ -25,19 +25,19 @@ jobs:
         name: snap
         path: ${{ github.workspace }}/*.snap
         retention-days: 5
-    - name: Publish to edge
-      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/ubuntu24'
+    - name: Publish to edge/core26 branch
+      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/ubuntu26'
       uses: snapcore/action-publish@v1
       env:
         SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
       with:
         snap: ${{ steps.build.outputs.snap }}
-        release: edge
-    - name: Publish to candidate
+        release: edge/core26
+    - name: Publish to candidate/core26 branch
       if: startsWith(github.ref, 'refs/tags/')
       uses: snapcore/action-publish@v1
       env:
         SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
       with:
         snap: ${{ steps.build.outputs.snap }}
-        release: candidate
+        release: candidate/core26

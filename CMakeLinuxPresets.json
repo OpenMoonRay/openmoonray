@@ -43,6 +43,29 @@
             "generator": "Unix Makefiles"
         },
         {
+            "name": "ubuntu26-environment",
+            "hidden": true,
+            "inherits": "ubuntu24-environment",
+            "cacheVariables": {
+                "PYTHON_EXECUTABLE": "$env{DEPS_ROOT}/bin/python3.12",
+                "Python3_EXECUTABLE": "$env{DEPS_ROOT}/bin/python3.12",
+                "CMAKE_C_COMPILER": "gcc-13",
+                "CMAKE_CXX_COMPILER": "g++-13",
+                "CMAKE_POLICY_VERSION_MINIMUM": "3.5"
+            }
+        },
+        {
+            "name": "ubuntu26-release",
+            "displayName": "Ubuntu26 Release",
+            "inherits": "ubuntu26-environment",
+            "binaryDir": "$env{BUILD_DIR}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_INSTALL_PREFIX": "${sourceParentDir}/../installs/openmoonray"
+            },
+            "generator": "Unix Makefiles"
+        },
+        {
             "name": "rocky9-environment",
             "hidden": true,
             "environment": {
@@ -117,6 +140,13 @@
             "name": "ubuntu24-release",
             "displayName": "Ubuntu24 Release",
             "configurePreset": "ubuntu24-release",
+            "configuration": "Release",
+            "targets": ["install"]
+        },
+        {
+            "name": "ubuntu26-release",
+            "displayName": "Ubuntu26 Release",
+            "configurePreset": "ubuntu26-release",
             "configuration": "Release",
             "targets": ["install"]
         },

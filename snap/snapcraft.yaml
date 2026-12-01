@@ -1,5 +1,5 @@
 name: openmoonray
-base: core24
+base: core26
 adopt-info: openmoonray
 title: MoonRay
 summary: MoonRay is DreamWorks’ open-source production path tracer
@@ -24,14 +24,6 @@ confinement: strict
 platforms:
   amd64:
 
-package-repositories:
-  - type: apt
-    formats: [deb]
-    architectures: [amd64]
-    path: /
-    key-id: EB693B3035CD5710E231E123A4B469963BF863CC
-    url: https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64
-
 layout:
   /usr/share/X11:
     bind: $SNAP/usr/share/X11
@@ -47,7 +39,14 @@ parts:
       - libglx-dev
       - libglvnd-dev
       - pybind11-dev
-      - python3-dev
+      - libbz2-dev
+      - libffi-dev
+      - libgdbm-dev
+      - liblzma-dev
+      - libncurses-dev
+      - libreadline-dev
+      - libsqlite3-dev
+      - pkg-config
       - bison
       - flex
       - wget
@@ -63,23 +62,14 @@ parts:
       - zlib1g-dev
       - libcgroup-dev
       - libblosc-dev
-      - libboost-chrono-dev
-      - libboost-date-time-dev
-      - libboost-filesystem-dev
-      - libboost-python-dev
-      - libboost-program-options-dev
-      - libboost-regex-dev
-      - libboost-thread-dev
-      - libboost-system-dev
       - lua5.4
       - liblua5.4-dev
       - liblog4cplus-dev
       - libcppunit-dev
       - libtbb-dev
       - libopenvdb-dev
-      - python3-numpy
-      - gcc-9
-      - g++-9
+      - gcc-13
+      - g++-13
       - libsquish-dev
       - libturbojpeg0-dev
       - libdcmtk-dev
@@ -91,15 +81,15 @@ parts:
       - qtbase5-dev
       - libqt5opengl5-dev
       - clang-format
-      - python3-jinja2
       - uuid-dev
       - libmicrohttpd-dev
       - qtscript5-dev
       - libnsl-dev
       - nvidia-cuda-toolkit
+      - nvidia-cuda-toolkit-gcc
       - nvidia-cuda-dev
       - ispc
-      - execstack
+      - patchelf
       - libwayland-dev # Needed for GLFW
       - libxkbcommon-dev # Needed for GLFW
       - libxrandr-dev # Needed for GLFW
@@ -108,20 +98,17 @@ parts:
       - libxi-dev # Needed for GLFW
     stage-packages:
       - libaec0
+      - libcudart12
       - libaom3
-      - libarmadillo12
+      - libarmadillo15
       - libarpack2t64
       - libatomic1
-      - libavcodec60
-      - libavformat60
-      - libavutil58
+      - libavcodec62
+      - libavformat62
+      - libavutil60
       - libblas3
       - libblosc1
-      - libbluray2
-      - libboost-filesystem1.83.0
-      - libboost-iostreams1.83.0
-      - libboost-program-options1.83.0
-      - libboost-thread1.83.0
+      - libbluray3
       - libcairo-gobject2
       - libcairo2
       - libcfitsio10t64
@@ -130,13 +117,12 @@ parts:
       - libcjson1
       - libcodec2-1.2
       - libcppunit-1.15-0
-      - cuda-cudart-12-6
       - libcurl3t64-gnutls
       - libcurl4t64
       - libdatrie1
       - libdav1d7
       - libdc1394-25
-      - libdcmtk17t64
+      - libdcmtk19
       - libdeflate0
       - libdouble-conversion3
       - libdw1t64
@@ -145,11 +131,11 @@ parts:
       - libfreexl1
       - libfribidi0
       - libfyba0t64
-      - libgdal34t64
+      - libgdal38
       - libgdcm3.0t64
       - libgdk-pixbuf-2.0-0
       - libgeos-c1t64
-      - libgeos3.12.1t64
+      - libgeos3.14.1
       - libgeotiff5
       - libgfortran5
       - libgif7
@@ -165,16 +151,16 @@ parts:
       - libgstreamer-plugins-base1.0-0
       - libgstreamer1.0-0
       - libharfbuzz0b
-      - libhdf4-0-alt
-      - libhdf5-103-1t64
-      - libhdf5-hl-100t64
+      - libhdf4-0
+      - libhdf5-310
+      - libhdf5-hl-310
       - libheif1
       - libhwy1t64
-      - libicu74
+      - libicu78
       - libimath-3-1-29t64
       - libjbig0
       - libjpeg-turbo8
-      - libjxl0.7
+      - libjxl0.11
       - libkmlbase1t64
       - libkmldom1t64
       - libkmlengine1t64
@@ -185,14 +171,14 @@ parts:
       - liblog4cplus-2.0.5t64
       - libltdl7
       - liblua5.4-0
-      - libmbedcrypto7t64
+      - libmbedcrypto16
       - libmd4c0
       - libmicrohttpd12t64
       - libminizip1t64
       - libmp3lame0
       - libmpg123-0t64
-      - libmysqlclient21
-      - libnetcdf19t64
+      - libmysqlclient24
+      - libnetcdf22
       - libnghttp2-14
       - libnorm1t64
       - libnspr4
@@ -202,10 +188,10 @@ parts:
       - libodbcinst2
       - libogdi4.1
       - libogg0
-      - libopencv-core406t64
-      - libopencv-imgcodecs406t64
-      - libopencv-imgproc406t64
-      - libopencv-videoio406t64
+      - libopencv-core410
+      - libopencv-imgcodecs410
+      - libopencv-imgproc410
+      - libopencv-videoio410
       - libopenexr-3-1-30
       - libegl1
       - libopengl0
@@ -220,7 +206,7 @@ parts:
       - libpcre2-16-0
       - libpgm-5.3-0t64
       - libpixman-1-0
-      - libpoppler134
+      - libpoppler156
       - libpq5
       - libproj25
       - libpsl5t64
@@ -231,7 +217,7 @@ parts:
       - libqt5script5
       - libqt5widgets5t64
       - librabbitmq4
-      - librav1e0
+      - librav1e0.8
       - libraw1394-11
       - libraw23t64
       - librist4
@@ -248,18 +234,17 @@ parts:
       - libspeex1
       - libsrt1.5-gnutls
       - libssh-4
-      - libssh-gcrypt-4
-      - libsuperlu6
-      - libsvtav1enc1d1
-      - libswresample4
-      - libswscale7
+      - libsuperlu7
+      - libsvtav1enc2
+      - libswresample6
+      - libswscale9
       - libsz2
       - libtbb12
       - libthai0
-      - libtheora0
+      - libtheora1
       - libtiff6
       - libtwolame0
-      - libudfread0
+      - libudfread3
       - libunwind8
       - liburiparser1
       - libusb-1.0-0
@@ -271,14 +256,14 @@ parts:
       - libvorbisenc2
       - libvorbisfile3
       - libvpl2
-      - libvpx9
+      - libvpx12
       - libwebp7
       - libwebpdemux2
       - libwebpmux3
       - libx11-6
       - libx11-xcb1
-      - libx264-164
-      - libx265-199
+      - libx264-165
+      - libx265-215
       - libxau6
       - libxcb-dri3-0
       - libxcb-render0
@@ -288,24 +273,21 @@ parts:
       - libxerces-c3.2t64
       - libxext6
       - libxfixes3
-      - libxml2
+      - libxml2-16
       - libxrender1
       - libxvidcore4
       - libzmq5
       - libzvbi0t64
       - ocl-icd-libopencl1
-      - libpython3.12t64
       - libze1
-      - libboost-python1.83.0
       - qtwayland5
       - xkb-data
-    organize:
-      usr/local/cuda-12.6/targets/x86_64-linux/lib/libcudart.so.12*: usr/lib/x86_64-linux-gnu/
     build-environment:
-      - CC: /usr/bin/gcc-9
-      - CXX: /usr/bin/g++-9
-      - CUDAHOSTCXX: /usr/bin/g++-9
+      - CC: /usr/bin/gcc-13
+      - CXX: /usr/bin/g++-13
+      - CUDAHOSTCXX: /usr/bin/g++-13
       - PYTHON_VERSION: 3.12
+      - PATH: /opt/MoonRay/installs/bin:$PATH
     override-pull: |
       craftctl default
       git config --global url."https://github.com/".insteadOf "git@github.com:"
@@ -317,11 +299,11 @@ parts:
       mkdir -p /opt/MoonRay/{installs,build,build-deps,source}
       mkdir -p /opt/MoonRay/installs/{bin,lib,include}
       cd /opt/MoonRay/build-deps
-      cmake -DCMAKE_INSTALL_PREFIX=$CRAFT_PART_INSTALL $CRAFT_PART_SRC/building/Ubuntu24/
+      cmake -DCMAKE_INSTALL_PREFIX=$CRAFT_PART_INSTALL $CRAFT_PART_SRC/building/Ubuntu26/
       cmake --build . -- -j $(nproc)
       cd $CRAFT_PART_SRC
-      cmake --preset ubuntu24-release -DMOONRAY_USE_OPTIX=YES -DMOONRAY_BUILD_TESTING=NO -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
-      cmake --build --preset ubuntu24-release -- -j $(nproc)
+      cmake --preset ubuntu26-release -DMOONRAY_USE_OPTIX=YES -DMOONRAY_BUILD_TESTING=NO -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
+      cmake --build --preset ubuntu26-release -- -j $(nproc)
       cp -rp $CRAFT_PART_SRC/../../installs/* /opt/MoonRay/installs/
       mkdir -p /opt/MoonRay/installs/lib/python/pxr/MoonrayShaderParser
       mkdir -p /opt/MoonRay/installs/lib/python/pxr/MoonrayShaderDiscovery
@@ -330,8 +312,8 @@ parts:
       cp -rp /opt $CRAFT_PART_INSTALL/
       cp $CRAFT_PROJECT_DIR/snap/local/desktop-launch $CRAFT_PART_INSTALL/
       chmod a+x $CRAFT_PART_INSTALL/desktop-launch
-      execstack --clear-execstack $CRAFT_PART_INSTALL/opt/MoonRay/installs/openmoonray/bin/moonray_gui
-      execstack --clear-execstack $CRAFT_PART_INSTALL/opt/MoonRay/installs/openmoonray/lib/librendering_pbr.so
+      patchelf --clear-execstack $CRAFT_PART_INSTALL/opt/MoonRay/installs/openmoonray/bin/moonray_gui
+      patchelf --clear-execstack $CRAFT_PART_INSTALL/opt/MoonRay/installs/openmoonray/lib/librendering_pbr.so
     prime:
       - desktop-launch
       - opt
@@ -351,6 +333,7 @@ apps:
     environment:
       PATH: $SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
       LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
     plugs:
       - home
       - network
@@ -366,6 +349,7 @@ apps:
     environment:
       PATH: $SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
       LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
     plugs:
       - home
       - network
@@ -381,6 +365,7 @@ apps:
     environment:
       PATH: $SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
       LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
     plugs:
       - home
       - network
@@ -396,6 +381,7 @@ apps:
     environment:
       PATH: $SNAP/opt/MoonRay/installs/openmoonray/bin:$SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
       LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
       PYTHONPATH: $SNAP/opt/MoonRay/installs/lib/python:$SNAP/opt/MoonRay/installs/lib/python3.12/site-packages
       PXR_PLUGINPATH_NAME: $SNAP/opt/MoonRay/installs/lib/usd:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr/hd_moonray:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr:$SNAP/opt/MoonRay/installs/plugin/usd
       ARRAS_SESSION_PATH: $SNAP/opt/MoonRay/installs/openmoonray/sessions
@@ -416,6 +402,7 @@ apps:
     environment:
       PATH: $SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
       LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
       PYTHONPATH: $SNAP/opt/MoonRay/installs/lib/python:$SNAP/opt/MoonRay/installs/lib/python3.12/site-packages
       PXR_PLUGINPATH_NAME: $SNAP/opt/MoonRay/installs/lib/usd:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr/hd_moonray:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr:$SNAP/opt/MoonRay/installs/plugin/usd
       ARRAS_SESSION_PATH: $SNAP/opt/MoonRay/installs/openmoonray/sessions
