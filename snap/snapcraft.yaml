@@ -288,6 +288,8 @@ parts:
       - CUDAHOSTCXX: /usr/bin/g++-13
       - PYTHON_VERSION: 3.12
       - PATH: /opt/MoonRay/installs/bin:$PATH
+      # Needed by nested ExternalProjects (e.g. OCIO's yaml-cpp) under CMake 4
+      - CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     override-pull: |
       craftctl default
       git config --global url."https://github.com/".insteadOf "git@github.com:"
@@ -302,7 +304,8 @@ parts:
       cmake -DCMAKE_INSTALL_PREFIX=$CRAFT_PART_INSTALL $CRAFT_PART_SRC/building/Ubuntu26/
       cmake --build . -- -j $(nproc)
       cd $CRAFT_PART_SRC
-      cmake --preset ubuntu26-release -DMOONRAY_USE_OPTIX=YES -DMOONRAY_BUILD_TESTING=NO -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
+      # Many MoonRay headers rely on transitive includes that newer libstdc++ no longer provide
+      cmake --preset ubuntu26-release -DCMAKE_CXX_FLAGS="-include functional -include cstdint" -DMOONRAY_USE_OPTIX=YES -DMOONRAY_BUILD_TESTING=NO -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
       cmake --build --preset ubuntu26-release -- -j $(nproc)
       cp -rp $CRAFT_PART_SRC/../../installs/* /opt/MoonRay/installs/
       mkdir -p /opt/MoonRay/installs/lib/python/pxr/MoonrayShaderParser

@@ -32,9 +32,14 @@ ExternalProject_Add(Python
         "LDFLAGS=-Wl,-rpath,${InstallRoot}/lib"
     BUILD_COMMAND make -j${NPROC}
     INSTALL_COMMAND make install
-            COMMAND ${InstallRoot}/bin/python3.12 -m pip install numpy jinja2
+            COMMAND ${InstallRoot}/bin/python3.12 -m pip install "numpy<2" jinja2
 )
 set(CHAIN Python)
+
+# Use the same gcc-13 as the rest of the build; the default gcc-15
+# libstdc++ symbols are not available when linking with gcc-13.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/boost-user-config.jam [=[using gcc : 13 : g++-13 ;
+]=])
 
 ExternalProject_Add(Boost
     URL https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.gz
@@ -45,7 +50,8 @@ ExternalProject_Add(Boost
         --with-libraries=atomic,chrono,date_time,filesystem,iostreams,program_options,python,regex,system,thread
     BUILD_COMMAND ""
     INSTALL_COMMAND ./b2 -j${NPROC} install
-        variant=release link=shared threading=multi cxxflags=-std=c++17
+        --user-config=${CMAKE_CURRENT_BINARY_DIR}/boost-user-config.jam
+        toolset=gcc-13 variant=release link=shared threading=multi cxxflags=-std=c++17
     DEPENDS ${CHAIN}
 )
 set(CHAIN Boost)
@@ -160,6 +166,9 @@ ExternalProject_Add(OpenImageIO
         -DOpenEXR_ROOT=<INSTALL_DIR>
         -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR>
         -DUSE_QT=0
+        -DOIIO_BUILD_TESTS=OFF
+        # system libtbb needs a newer libstdc++ than gcc-13's
+        -DCMAKE_EXE_LINKER_FLAGS=-Wl,--allow-shlib-undefined
         -DUSE_PYTHON=1
         -DPython3_EXECUTABLE=${InstallRoot}/bin/python3.12
         -DBoost_ROOT=${InstallRoot}
