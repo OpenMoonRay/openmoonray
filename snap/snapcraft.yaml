@@ -128,6 +128,9 @@ parts:
       - libdw1t64
       - libexif12
       - libfontconfig1
+      - fontconfig-config
+      - fonts-dejavu-core
+      - adwaita-icon-theme
       - libfreexl1
       - libfribidi0
       - libfyba0t64
@@ -322,6 +325,10 @@ parts:
       - opt
       - usr/lib
       - usr/share/X11
+      - usr/share/icons
+      - usr/share/fonts
+      - usr/share/fontconfig
+      - etc/fonts
       - usr/share/glvnd
       - etc/glvnd
       - -opt/MoonRay/build-deps
@@ -413,6 +420,28 @@ apps:
     plugs:
       - home
       - network
+      - desktop
+      - x11
+      - wayland
+      - hardware-observe
+      - opengl
+      - removable-media
+  usdview:
+    command: opt/MoonRay/installs/bin/python3.12 $SNAP/opt/MoonRay/installs/bin/usdview
+    command-chain: [ desktop-launch ]
+    environment:
+      PATH: $SNAP/opt/MoonRay/installs/bin:$SNAP/opt/MoonRay/installs/openmoonray/bin:$SNAP/usr/bin:$SNAP/bin:/usr/bin:/bin
+      LD_LIBRARY_PATH: $SNAP/opt/MoonRay/installs/openmoonray/lib:$SNAP/opt/MoonRay/installs/lib:$SNAP/usr/lib:$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/x86_64-linux-gnu/openblas-pthread:$SNAP/usr/lib/x86_64-linux-gnu/lapack:$SNAP/usr/lib/x86_64-linux-gnu/blas:$SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+      PYTHONHOME: $SNAP/opt/MoonRay/installs
+      FONTCONFIG_FILE: $SNAP/etc/fonts/fonts.conf
+      PYTHONPATH: $SNAP/opt/MoonRay/installs/lib/python:$SNAP/opt/MoonRay/installs/lib/python3.12/site-packages
+      PXR_PLUGINPATH_NAME: $SNAP/opt/MoonRay/installs/lib/usd:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr/hd_moonray:$SNAP/opt/MoonRay/installs/openmoonray/plugin/pxr:$SNAP/opt/MoonRay/installs/plugin/usd
+      ARRAS_SESSION_PATH: $SNAP/opt/MoonRay/installs/openmoonray/sessions
+      RDL2_DSO_PATH: $SNAP/opt/MoonRay/installs/openmoonray/rdl2dso
+    plugs:
+      - home
+      - network
+      - network-bind
       - desktop
       - x11
       - wayland

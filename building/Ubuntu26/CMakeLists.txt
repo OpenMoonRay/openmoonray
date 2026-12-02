@@ -32,7 +32,7 @@ ExternalProject_Add(Python
         "LDFLAGS=-Wl,-rpath,${InstallRoot}/lib"
     BUILD_COMMAND make -j${NPROC}
     INSTALL_COMMAND make install
-            COMMAND ${InstallRoot}/bin/python3.12 -m pip install "numpy<2" jinja2
+            COMMAND ${InstallRoot}/bin/python3.12 -m pip install "numpy<2" jinja2 PySide6 PyOpenGL
 )
 set(CHAIN Python)
 
@@ -206,6 +206,8 @@ if(NOT NO_USD)
         GIT_REPOSITORY https://github.com/PixarAnimationStudios/USD
         GIT_TAG 10b62439e9242a55101cf8b200f2c7e02420e1b0 # v23.08
         INSTALL_DIR ${InstallRoot}
+        # distutils was removed in Python 3.12; usdview imports it via toolPaths.py
+        PATCH_COMMAND sed -i "s/from distutils.spawn import find_executable/from shutil import which as find_executable/" pxr/usd/usdUtils/toolPaths.py
         CMAKE_ARGS
             ${CMAKE4_COMPAT}
             -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR>
@@ -226,7 +228,7 @@ if(NOT NO_USD)
             -DPXR_BUILD_USD_TOOLS=OFF
             -DPXR_ENABLE_PTEX_SUPPORT=OFF
             -DPXR_ENABLE_OPENVDB_SUPPORT=OFF
-            -DPXR_BUILD_USDVIEW=OFF
+            -DPXR_BUILD_USDVIEW=ON
             -DBoost_NO_BOOST_CMAKE=ON
             -DBoost_NO_SYSTEM_PATHS=ON
             -DTBB_SUPPRESS_DEPRECATED_MESSAGES=1
