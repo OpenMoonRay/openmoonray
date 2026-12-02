@@ -1,9 +1,170 @@
 {
     "version": 4,
-    "include": [
-            "CMakeDWAPresets.json",
-            "CMakeLinuxPresets.json",
-            "CMakeCIPresets.json",
-            "CMakeMacOSPresets.json"
+    "vendor": {
+        "openmoonray.org/build-reference": {
+            "B004": "building/MAINTAINERS.md#b004",
+            "B008": "building/MAINTAINERS.md#b008",
+            "B009": "building/MAINTAINERS.md#b009",
+            "B035": "building/MAINTAINERS.md#b035"
+        }
+    },
+    "configurePresets": [
+        {
+            "name": "moonray-base",
+            "hidden": true,
+            "description": "Requires the MOONRAY_WORK_ROOT environment variable: the work directory used by building/ (see building/README.md).",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "BUILD_QT_APPS": "OFF"
+            }
+        },
+        {
+            "name": "moonray-rocky9",
+            "hidden": true,
+            "inherits": "moonray-base",
+            "generator": "Unix Makefiles",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
+            "cacheVariables": {"MOONRAY_USE_OPTIX": "OFF"}
+        },
+        {
+            "name": "moonray-macos",
+            "hidden": true,
+            "inherits": "moonray-base",
+            "generator": "Xcode",
+            "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin"}
+        },
+
+        {
+            "name": "rocky9-vfx2026-release",
+            "displayName": "Rocky 9, CY2026, Release",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2026/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2026-moonray-release"
+            }
+        },
+        {
+            "name": "rocky9-vfx2026-debug",
+            "displayName": "Rocky 9, CY2026, Debug",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2026/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2026-moonray-debug"
+            }
+        },
+        {
+            "name": "macos-vfx2026-release",
+            "displayName": "macOS (Apple silicon), CY2026, Release",
+            "inherits": "moonray-macos",
+            "cacheVariables": {
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/macos-vfx2026/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/macos-vfx2026-moonray-release"
+            }
+        },
+        {
+            "name": "macos-vfx2026-debug",
+            "displayName": "macOS (Apple silicon), CY2026, Debug",
+            "inherits": "moonray-macos",
+            "cacheVariables": {
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/macos-vfx2026/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/macos-vfx2026-moonray-debug"
+            }
+        },
+
+        {
+            "name": "rocky9-vfx2025-release",
+            "displayName": "Rocky 9, CY2025, Release",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2025/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2025-moonray-release"
+            }
+        },
+        {
+            "name": "rocky9-vfx2025-debug",
+            "displayName": "Rocky 9, CY2025, Debug",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2025/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2025-moonray-debug"
+            }
+        },
+        {
+            "name": "rocky9-vfx2026-xpu-release",
+            "displayName": "Rocky 9, CY2026, XPU, Release",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MOONRAY_USE_OPTIX": "ON",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2026-xpu/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2026-xpu-moonray-release"
+            }
+        },
+        {
+            "name": "rocky9-vfx2025-xpu-release",
+            "displayName": "Rocky 9, CY2025, XPU, Release",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MOONRAY_USE_OPTIX": "ON",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2025-xpu/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2025-xpu-moonray-release"
+            }
+        },
+        {
+            "name": "macos-vfx2025-release",
+            "displayName": "macOS (Apple silicon), CY2025, Release",
+            "inherits": "moonray-macos",
+            "cacheVariables": {
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/macos-vfx2025/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/macos-vfx2025-moonray-release"
+            }
+        },
+        {
+            "name": "macos-vfx2025-debug",
+            "displayName": "macOS (Apple silicon), CY2025, Debug",
+            "inherits": "moonray-macos",
+            "cacheVariables": {
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/macos-vfx2025/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/macos-vfx2025-moonray-debug"
+            }
+        },
+        {
+            "name": "rocky9-vfx2025-houdini21-release",
+            "displayName": "Rocky 9, CY2025, Houdini 21 USD, Release",
+            "inherits": "moonray-rocky9",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/rocky9-vfx2025-houdini21/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/rocky9-vfx2025-houdini21-moonray-release"
+            }
+        },
+        {
+            "name": "macos-vfx2025-houdini21-release",
+            "displayName": "macOS (Apple silicon), CY2025, Houdini 21 USD, Release",
+            "inherits": "moonray-macos",
+            "cacheVariables": {
+                "MOONRAY_DEPENDENCY_CONTEXT": "$env{MOONRAY_WORK_ROOT}/context/macos-vfx2025-houdini21/moonray-context.cmake",
+                "CMAKE_INSTALL_PREFIX": "$env{MOONRAY_WORK_ROOT}/install/macos-vfx2025-houdini21-moonray-release"
+            }
+        }
+    ],
+    "buildPresets": [
+        {"name": "rocky9-vfx2025-houdini21-release", "configurePreset": "rocky9-vfx2025-houdini21-release", "targets": ["install"]},
+        {"name": "rocky9-vfx2026-release", "configurePreset": "rocky9-vfx2026-release", "targets": ["install"]},
+        {"name": "rocky9-vfx2026-debug",   "configurePreset": "rocky9-vfx2026-debug",   "targets": ["install"]},
+        {"name": "macos-vfx2026-release",  "configurePreset": "macos-vfx2026-release",  "configuration": "Release", "targets": ["install"]},
+        {"name": "macos-vfx2026-debug",    "configurePreset": "macos-vfx2026-debug",    "configuration": "Debug",   "targets": ["install"]},
+        {"name": "rocky9-vfx2025-release", "configurePreset": "rocky9-vfx2025-release", "targets": ["install"]},
+        {"name": "rocky9-vfx2025-debug",   "configurePreset": "rocky9-vfx2025-debug",   "targets": ["install"]},
+        {"name": "rocky9-vfx2026-xpu-release", "configurePreset": "rocky9-vfx2026-xpu-release", "targets": ["install"]},
+        {"name": "rocky9-vfx2025-xpu-release", "configurePreset": "rocky9-vfx2025-xpu-release", "targets": ["install"]},
+        {"name": "macos-vfx2025-release",  "configurePreset": "macos-vfx2025-release",  "configuration": "Release", "targets": ["install"]},
+        {"name": "macos-vfx2025-houdini21-release", "configurePreset": "macos-vfx2025-houdini21-release", "configuration": "Release", "targets": ["install"]},
+        {"name": "macos-vfx2025-debug",    "configurePreset": "macos-vfx2025-debug",    "configuration": "Debug",   "targets": ["install"]}
     ]
 }

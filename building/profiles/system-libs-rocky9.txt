@@ -1,0 +1,44 @@
+# Shared libraries a Rocky 9 build may take from the host, one filename pattern per line.
+# Patterns match the whole name. * matches any suffix; names without wildcards are exact.
+# Blank lines and lines starting with # are ignored. Everything else must come from the profile prefix.
+# B027: see building/MAINTAINERS.md#b027 (explicit host-library acceptance boundary).
+# Packages: zlib-devel bzip2-devel xz-devel libffi-devel readline-devel sqlite-devel
+#           ncurses-devel libuuid-devel libatomic mesa-libGL-devel libglvnd-devel libX11-devel libXext-devel
+
+libc.so*
+libm.so*
+libdl.so*
+libpthread.so*
+librt.so*
+libutil.so*
+libresolv.so*
+libnsl.so*
+libcrypt.so*
+ld-linux*
+linux-vdso*
+libgcc_s.so*
+libstdc++.so*
+libgomp.so*
+libatomic.so*
+libz.so*
+libbz2.so*
+liblzma.so*
+libffi.so*
+libreadline.so*
+libsqlite3.so*
+libncursesw.so*
+libtinfo.so*
+libpanelw.so*
+libuuid.so*
+libGL.so*
+
+# GLVND's system OpenGL libraries, linked by the non-Qt MoonRay GUI.
+libGLX.so.0
+libOpenGL.so.0
+libX11.so*
+libXext.so*
+
+# XPU only: the NVIDIA driver (libcuda) and the CUDA runtime from the CUDA toolkit
+# B008: see building/MAINTAINERS.md#b008.
+libcuda.so*
+libcudart.so*

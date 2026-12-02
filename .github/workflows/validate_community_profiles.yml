@@ -1,0 +1,428 @@
+name: Validate Community Profiles
+
+# Full validation of selected regular and Houdini profiles on provisioned runners.
+# Keep this infrastructure-specific workflow separate from public build scripts.
+# Direct dispatch becomes available when this workflow reaches the default branch.
+# Select this workflow in Actions and choose a branch with "Run workflow". Manual only.
+# B029: see building/MAINTAINERS.md#b029 (clean-host versus provisioned validation).
+# B030: see building/MAINTAINERS.md#b030 (default-branch dispatch restriction).
+# Regular profiles default to selected; Houdini is opt-in. A full run takes hours.
+
+on:
+  workflow_call:
+    inputs:
+      rocky9_vfx2026:
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2026_xpu:
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2026:
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2025:
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2025_xpu:
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2025:
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2025_houdini21:
+        required: false
+        default: false
+        type: boolean
+      rocky9_vfx2025_houdini21:
+        required: false
+        default: false
+        type: boolean
+      clean:
+        required: false
+        default: true
+        type: boolean
+    secrets:
+      BART_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      rocky9_vfx2026:
+        description: 'rocky9-vfx2026 (CPU, container)'
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2026_xpu:
+        description: 'rocky9-vfx2026-xpu (CUDA/OptiX)'
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2026:
+        description: 'macos-vfx2026 (CPU + Metal)'
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2025:
+        description: 'rocky9-vfx2025 (CPU, container)'
+        required: false
+        default: true
+        type: boolean
+      rocky9_vfx2025_xpu:
+        description: 'rocky9-vfx2025-xpu (CUDA/OptiX)'
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2025:
+        description: 'macos-vfx2025 (CPU + Metal)'
+        required: false
+        default: true
+        type: boolean
+      macos_vfx2025_houdini21:
+        description: 'macos-vfx2025-houdini21 (licensed runtime checks)'
+        required: false
+        default: false
+        type: boolean
+      rocky9_vfx2025_houdini21:
+        description: 'rocky9-vfx2025-houdini21 (build checks; renders when licensed)'
+        required: false
+        default: false
+        type: boolean
+      clean:
+        description: 'Remove selected profiles build/install outputs; retain cached sources/downloads'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moonray-builds-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  # Select independent container, host, and Houdini jobs under one build lock.
+  plan:
+    runs-on: [self-hosted]
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      container_matrix: ${{ steps.plan.outputs.container_matrix }}
+      houdini_macos: ${{ steps.plan.outputs.houdini_macos }}
+      houdini_linux: ${{ steps.plan.outputs.houdini_linux }}
+    steps:
+      - id: plan
+        shell: bash
+        run: |
+          items=()
+          container_items=()
+          if [ "${{ inputs.rocky9_vfx2026 }}" = true ]; then container_items+=('{"year":"vfx2026"}'); fi
+          if [ "${{ inputs.rocky9_vfx2025 }}" = true ]; then container_items+=('{"year":"vfx2025"}'); fi
+          if [ "${{ inputs.macos_vfx2026 }}" = true ]; then items+=('{"os":"macOS","year":"vfx2026","xpu":false}'); fi
+          if [ "${{ inputs.macos_vfx2025 }}" = true ]; then items+=('{"os":"macOS","year":"vfx2025","xpu":false}'); fi
+          if [ "${{ inputs.rocky9_vfx2026_xpu }}" = true ]; then items+=('{"os":"Linux","year":"vfx2026","xpu":true}'); fi
+          if [ "${{ inputs.rocky9_vfx2025_xpu }}" = true ]; then items+=('{"os":"Linux","year":"vfx2025","xpu":true}'); fi
+          houdini_macos="${{ inputs.macos_vfx2025_houdini21 }}"
+          houdini_linux="${{ inputs.rocky9_vfx2025_houdini21 }}"
+          if [ "${#items[@]}" -eq 0 ] && [ "${#container_items[@]}" -eq 0 ] && \
+              [ "$houdini_macos" != true ] && [ "$houdini_linux" != true ]; then
+            echo "::error::Select at least one profile."
+            exit 1
+          fi
+          echo "matrix={\"include\":[$(IFS=,; echo "${items[*]}")]}" >> "$GITHUB_OUTPUT"
+          echo "container_matrix={\"include\":[$(IFS=,; echo "${container_items[*]}")]}" >> "$GITHUB_OUTPUT"
+          echo "houdini_macos=$houdini_macos" >> "$GITHUB_OUTPUT"
+          echo "houdini_linux=$houdini_linux" >> "$GITHUB_OUTPUT"
+
+  # Linux CPU-only: runs the community prerequisite installer in a fresh rockylinux:9
+  # and follows the README build steps (building/scripts/ci-container-build.sh).
+  # Needs podman on the runner.
+  container:
+    needs: plan
+    if: ${{ needs.plan.outputs.container_matrix != '{"include":[]}' }}
+    name: Linux ${{ matrix.year }} (Rocky 9 container)
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.container_matrix) }}
+    runs-on: [self-hosted, Linux, X64, moonray-runner]
+    timeout-minutes: 360
+    steps:
+      - name: Prepare isolated community checkout
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BART_TOKEN }}
+        run: |
+          helper="$(mktemp "$RUNNER_TEMP/community-workspace.XXXXXX")"
+          trap 'rm -f "$helper"' EXIT
+          curl --fail --silent --show-error --location \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/building/scripts/prepare-ci-workspace.py?ref=$GITHUB_SHA" \
+              -o "$helper"
+          python3 "$helper" rocky9-${{ matrix.year }} --checkout --clean "${{ inputs.clean }}"
+      - name: Check internal workflow contracts
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: python3 -B -m unittest discover -s .github/workflows/tests
+      - name: Build in a Rocky 9 container
+        shell: bash
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          podman run --rm --security-opt label=disable \
+              -v "$PWD":/src -v "$MOONRAY_WORK_ROOT":/work \
+              docker.io/library/rockylinux:9 \
+              bash /src/building/scripts/ci-container-build.sh ${{ matrix.year }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: renders-Linux-${{ matrix.year }}-container-${{ github.run_id }}
+          path: ${{ env.MOONRAY_CHECKOUT }}/renders
+          if-no-files-found: ignore
+          retention-days: 7
+
+  superbuild:
+    needs: plan
+    if: ${{ needs.plan.outputs.matrix != '{"include":[]}' }}
+    name: ${{ matrix.os }} ${{ matrix.year }}${{ matrix.xpu && ' xpu' || '' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ fromJSON(matrix.os == 'macOS' && '["self-hosted","macOS","ARM64"]' || '["self-hosted","Linux","X64","moonray-runner"]') }}
+    timeout-minutes: 360
+    steps:
+      # Bootstrap outside github.workspace: studio workflows keep caches there.
+      - name: Prepare isolated community checkout
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BART_TOKEN }}
+        run: |
+          helper="$(mktemp "$RUNNER_TEMP/community-workspace.XXXXXX")"
+          trap 'rm -f "$helper"' EXIT
+          curl --fail --silent --show-error --location \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/building/scripts/prepare-ci-workspace.py?ref=$GITHUB_SHA" \
+              -o "$helper"
+          profile=rocky9-${{ matrix.year }}
+          if [ "${{ matrix.os }}" = macOS ]; then profile=macos-${{ matrix.year }}; fi
+          if [ "${{ matrix.xpu }}" = true ]; then profile=$profile-xpu; fi
+          python3 "$helper" "$profile" --checkout --clean "${{ inputs.clean }}"
+
+      # LFS files that failed to download are left as small text pointer files
+      - name: Check LFS files are real
+        shell: bash
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          pointers=$(grep -rlI --include='*' "^version https://git-lfs.github.com" rats/assets || true)
+          if [ -n "$pointers" ]; then echo "::error::LFS pointers were not replaced by their content:"; echo "$pointers"; exit 1; fi
+          git -C rats lfs ls-files | wc -l
+
+      - name: Check build maintenance contracts
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          python3 -B -m unittest discover -s building/tests
+          python3 -B -m unittest discover -s .github/workflows/tests
+      - name: Run superbuild
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        # B010: see building/MAINTAINERS.md#b010 (clean validation vs incremental debugging).
+        # B008: see building/MAINTAINERS.md#b008 (pre-provisioned OptiX SDK).
+        # B033: see building/MAINTAINERS.md#b033 (activate the selected GCC).
+        shell: bash
+        run: |
+          root="$MOONRAY_WORK_ROOT"
+          profile="$MOONRAY_CI_PROFILE"
+          xpu_args=()
+          if [ "${{ matrix.xpu }}" = true ]; then xpu_args=(-DOPTIX_ROOT=/opt/optix-7.6.0); fi
+          # CY2026 needs GCC 14; CY2025 builds with Rocky 9's own GCC 11
+          if [ "${{ matrix.os }}" = Linux ] && [ "${{ matrix.year }}" = vfx2026 ]; then source /opt/rh/gcc-toolset-14/enable; fi
+          cd building
+          # One build directory per profile: a CMake cache can't be reused by another profile
+          cmake --preset "$profile" -B "$root/build/$profile" -DMOONRAY_WORK_ROOT="$root" "${xpu_args[@]}"
+          cmake --build "$root/build/$profile" --target moonray
+
+      - name: Validate installed profile
+        shell: bash
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          if [ "${{ matrix.os }}" = Linux ] && [ "${{ matrix.year }}" = vfx2026 ]; then source /opt/rh/gcc-toolset-14/enable; fi
+          bash building/scripts/validate-regular-profile.sh \
+              "$MOONRAY_CI_PROFILE"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: renders-${{ matrix.os }}-${{ matrix.year }}${{ matrix.xpu && '-xpu' || '' }}-${{ github.run_id }}
+          path: ${{ env.MOONRAY_CHECKOUT }}/renders
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: superbuild-${{ matrix.os }}-${{ matrix.year }}${{ matrix.xpu && '-xpu' || '' }}-${{ github.run_id }}
+          path: ${{ env.MOONRAY_WORK_ROOT }}/logs/${{ env.MOONRAY_CI_PROFILE }}
+          if-no-files-found: warn
+
+  houdini-macos:
+    needs: plan
+    if: ${{ needs.plan.outputs.houdini_macos == 'true' }}
+    name: Houdini 21 (macOS)
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 360
+    env:
+      HOUDINI_INSTALL_DIR: /Applications/Houdini/Houdini21.0.833
+    steps:
+      - name: Prepare isolated community checkout
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BART_TOKEN }}
+        run: |
+          helper="$(mktemp "$RUNNER_TEMP/community-workspace.XXXXXX")"
+          trap 'rm -f "$helper"' EXIT
+          curl --fail --silent --show-error --location \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/building/scripts/prepare-ci-workspace.py?ref=$GITHUB_SHA" \
+              -o "$helper"
+          python3 "$helper" macos-vfx2025-houdini21 --checkout --clean "${{ inputs.clean }}"
+      - name: Check build maintenance contracts
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          python3 -B -m unittest discover -s building/tests
+          python3 -B -m unittest discover -s .github/workflows/tests
+      - name: Configure Houdini 21 profile
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}/building
+        run: |
+          cmake --preset macos-vfx2025-houdini21 \
+              -B "${MOONRAY_WORK_ROOT}/build/macos-vfx2025-houdini21" \
+              -DMOONRAY_WORK_ROOT="${MOONRAY_WORK_ROOT}" \
+              -DHOUDINI_INSTALL_DIR="${HOUDINI_INSTALL_DIR}"
+      - name: Build MoonRay and run unit tests
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          cmake --build "${MOONRAY_WORK_ROOT}/build/macos-vfx2025-houdini21" \
+              --target moonray
+      - name: Check root preset configuration
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: cmake --preset "$MOONRAY_CI_PROFILE-release"
+      - name: Smoke test rendering in Houdini
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        # B039: see building/MAINTAINERS.md#b039 (Houdini-hosted runtime validation).
+        timeout-minutes: 20
+        shell: bash
+        env:
+          HOUDINI_LOADER_DIAGNOSTICS_DIR: ${{ env.MOONRAY_WORK_ROOT }}/logs/macos-vfx2025-houdini21/loader
+          HOUDINI_REQUIRE_SDK_TBB: '1'
+        run: |
+          bash building/scripts/smoke-test-houdini.sh \
+              "${MOONRAY_WORK_ROOT}/install/macos-vfx2025-houdini21-moonray-release" \
+              "${RUNNER_TEMP}/moonray-houdini-renders-${GITHUB_RUN_ID}" \
+              scalar vectorized auto xpu \
+              2>&1 | tee "${MOONRAY_WORK_ROOT}/logs/macos-vfx2025-houdini21/houdini-smoke.log"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: moonray-houdini-renders-${{ github.run_id }}
+          path: ${{ runner.temp }}/moonray-houdini-renders-${{ github.run_id }}
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: moonray-houdini-build-logs-${{ github.run_id }}
+          path: ${{ env.MOONRAY_WORK_ROOT }}/logs/${{ env.MOONRAY_CI_PROFILE }}
+          if-no-files-found: ignore
+          retention-days: 7
+  houdini-linux:
+    needs: plan
+    name: Houdini 21 (Rocky 9)
+    if: ${{ needs.plan.outputs.houdini_linux == 'true' }}
+    runs-on: [self-hosted, Linux, X64, moonray-runner, moonray-houdini21]
+    timeout-minutes: 360
+    env:
+      HOUDINI_INSTALL_DIR: /opt/hfs21.0.762
+      CC: /usr/bin/gcc
+      CXX: /usr/bin/g++
+    steps:
+      - name: Prepare isolated community checkout
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BART_TOKEN }}
+        run: |
+          helper="$(mktemp "$RUNNER_TEMP/community-workspace.XXXXXX")"
+          trap 'rm -f "$helper"' EXIT
+          curl --fail --silent --show-error --location \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/building/scripts/prepare-ci-workspace.py?ref=$GITHUB_SHA" \
+              -o "$helper"
+          python3 "$helper" rocky9-vfx2025-houdini21 --checkout --clean "${{ inputs.clean }}"
+      - name: Check Houdini runtime license as the runner account
+        id: houdini_license
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          id -un
+          python3 .github/workflows/scripts/probe_houdini_license.py \
+              --log "${MOONRAY_WORK_ROOT}/logs/${MOONRAY_CI_PROFILE}/houdini-license.log"
+      - name: Check build maintenance contracts
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: |
+          python3 -B -m unittest discover -s building/tests
+          python3 -B -m unittest discover -s .github/workflows/tests
+      - name: Configure Rocky Houdini profile
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}/building
+        run: |
+          cmake --preset rocky9-vfx2025-houdini21 \
+              -B "${MOONRAY_WORK_ROOT}/build/rocky9-vfx2025-houdini21" \
+              -DMOONRAY_WORK_ROOT="${MOONRAY_WORK_ROOT}" \
+              -DHOUDINI_INSTALL_DIR="${HOUDINI_INSTALL_DIR}"
+      - name: Build MoonRay and run unit tests
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        # B040: building itself does not require a Houdini runtime license.
+        run: |
+          cmake --build "${MOONRAY_WORK_ROOT}/build/rocky9-vfx2025-houdini21" \
+              --target moonray
+      - name: Check root preset configuration
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        run: cmake --preset rocky9-vfx2025-houdini21-release
+      - name: Smoke test rendering in Houdini
+        if: ${{ steps.houdini_license.outputs.status == 'available' }}
+        working-directory: ${{ env.MOONRAY_CHECKOUT }}
+        timeout-minutes: 20
+        shell: bash
+        env:
+          HOUDINI_LOADER_DIAGNOSTICS_DIR: ${{ env.MOONRAY_WORK_ROOT }}/logs/rocky9-vfx2025-houdini21/loader-${{ github.run_id }}-${{ github.run_attempt }}
+          # Record Linux TBB selection before imposing the macOS SDK-only policy.
+          HOUDINI_REQUIRE_SDK_TBB: '0'
+        run: |
+          bash building/scripts/smoke-test-houdini.sh \
+              "${MOONRAY_WORK_ROOT}/install/rocky9-vfx2025-houdini21-moonray-release" \
+              "${RUNNER_TEMP}/moonray-houdini-linux-renders-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+              scalar vectorized auto \
+              2>&1 | tee "${MOONRAY_WORK_ROOT}/logs/rocky9-vfx2025-houdini21/houdini-smoke.log"
+      - name: Summarize Houdini validation
+        shell: bash
+        env:
+          LICENSE_STATUS: ${{ steps.houdini_license.outputs.status }}
+        run: |
+          if [ "$LICENSE_STATUS" = unavailable ]; then
+            echo "Build passed; Houdini runtime validation skipped - no license available." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Build and Houdini runtime validation passed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.houdini_license.outputs.status == 'available' }}
+        with:
+          name: moonray-houdini-linux-renders-${{ github.run_id }}
+          path: ${{ runner.temp }}/moonray-houdini-linux-renders-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: moonray-houdini-linux-build-logs-${{ github.run_id }}
+          path: ${{ env.MOONRAY_WORK_ROOT }}/logs/${{ env.MOONRAY_CI_PROFILE }}
+          if-no-files-found: ignore
+          retention-days: 7

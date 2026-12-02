@@ -1,0 +1,31 @@
+# B026: generated adapter for Houdini's TBB SDK; never copies SDK libraries.
+
+set(TBB_VERSION "@MOONRAY_HOUDINI_TBB_VERSION@")
+set(TBB_VERSION_STRING "${TBB_VERSION}")
+set(TBB_INTERFACE_VERSION @MOONRAY_HOUDINI_TBB_INTERFACE@)
+set(TBB_INCLUDE_DIR "@MOONRAY_HOUDINI_TBB_INCLUDE_DIR@")
+set(TBB_INCLUDE_DIRS "${TBB_INCLUDE_DIR}")
+set(TBB_FOUND TRUE)
+foreach(_component tbb tbbmalloc tbbmalloc_proxy)
+    set(_library "@MOONRAY_HOUDINI_TBB_LIBRARY_DIR@/lib${_component}.dylib")
+    if(NOT EXISTS "${_library}" OR NOT EXISTS "${TBB_INCLUDE_DIR}/tbb/tbb.h")
+        message(FATAL_ERROR "Houdini TBB SDK is missing: ${_library} or ${TBB_INCLUDE_DIR}")
+    endif()
+    if(NOT TARGET TBB::${_component})
+        add_library(TBB::${_component} SHARED IMPORTED)
+        set_target_properties(
+            TBB::${_component} PROPERTIES IMPORTED_LOCATION "${_library}"
+                                          INTERFACE_INCLUDE_DIRECTORIES "${TBB_INCLUDE_DIR}"
+        )
+    endif()
+    set(TBB_${_component}_FOUND TRUE)
+endforeach()
+set_property(TARGET TBB::tbbmalloc_proxy PROPERTY INTERFACE_LINK_LIBRARIES TBB::tbbmalloc)
+foreach(_component IN LISTS TBB_FIND_COMPONENTS)
+    if(NOT TBB_${_component}_FOUND)
+        set(TBB_FOUND FALSE)
+        set(TBB_NOT_FOUND_MESSAGE "Unsupported Houdini TBB component: ${_component}")
+    endif()
+endforeach()
+unset(_component)
+unset(_library)
