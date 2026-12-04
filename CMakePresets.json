@@ -1,5 +1,8 @@
 {
     "version": 4,
+    "include": [
+        "CMakeCIPresets.json"
+    ],
     "vendor": {
         "openmoonray.org/build-reference": {
             "B004": "building/MAINTAINERS.md#b004",
