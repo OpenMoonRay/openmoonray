@@ -1,0 +1,48 @@
+# B026: see building/MAINTAINERS.md#b026 (Houdini framework and Python environment).
+if [[ -n "${DYLD_LIBRARY_PATH:-}" || -n "${DYLD_FALLBACK_LIBRARY_PATH:-}" ]]; then
+    echo "ERROR: Houdini runtime setup requires no DYLD_LIBRARY_PATH or DYLD_FALLBACK_LIBRARY_PATH overrides." >&2
+    echo "Use a fresh shell, or explicitly run: unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH" >&2
+    return 1 2>/dev/null || exit 1
+fi
+
+omr_install_dir="${MOONRAY_INSTALL_DIR:-@CMAKE_INSTALL_PREFIX@}"
+
+if [[ ! -f "${omr_install_dir}/scripts/setup.sh" ]]; then
+    echo "ERROR: MoonRay install not found at '${omr_install_dir}'. Set MOONRAY_INSTALL_DIR."
+    return 1 2>/dev/null || exit 1
+fi
+
+houdini_framework="${HOUDINI_INSTALL_DIR:+${HOUDINI_INSTALL_DIR}/Frameworks/Houdini.framework}"
+if [[ -z "${HFS:-}" && -n "${houdini_framework}" ]]; then
+    HFS="${houdini_framework}/Versions/Current/Resources"
+fi
+if [[ -z "${HFS:-}" || ! -d "${HFS}" ]]; then
+    echo "ERROR: Houdini is not initialized. Launch from Houdini Terminal or set HOUDINI_INSTALL_DIR."
+    return 1 2>/dev/null || exit 1
+fi
+export HFS
+houdini_framework="${HFS%/Versions/*/Resources}"
+houdini_libraries="${houdini_framework}/Libraries"
+if [[ ! -d "${houdini_libraries}" ]]; then
+    echo "ERROR: Houdini libraries not found at '${houdini_libraries}'."
+    return 1 2>/dev/null || exit 1
+fi
+
+old_pythonpath="${PYTHONPATH:-}"
+source "${omr_install_dir}/scripts/setup.sh" || return 1 2>/dev/null || exit 1
+export PYTHONPATH="${old_pythonpath}"
+unset old_pythonpath
+
+houdini_deps_prefix="${DEPS_PREFIX:-${deps_prefix:-}}"
+if [[ -z "${houdini_deps_prefix}" || ! -d "${houdini_deps_prefix}" ]]; then
+    echo "ERROR: MoonRay dependency prefix is unavailable after sourcing setup.sh."
+    return 1 2>/dev/null || exit 1
+fi
+
+export MOONRAY_INSTALL_DIR="${omr_install_dir}"
+export REL="${omr_install_dir}"
+export RDL2_DSO_PATH="${omr_install_dir}/rdl2dso.proxy:${omr_install_dir}/rdl2dso"
+# setup.sh supplies the shared MoonRay discovery paths; keep only Houdini overrides here.
+export HOUDINI_PATH="${HFS}/houdini:${omr_install_dir}/houdini:${omr_install_dir}/plugin/houdini${HOUDINI_PATH:+:${HOUDINI_PATH}}"
+# Installed libraries resolve through their recorded paths and RPATH.
+unset houdini_deps_prefix
