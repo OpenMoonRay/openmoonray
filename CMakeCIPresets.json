@@ -25,6 +25,7 @@
             },
             "cacheVariables": {
                 "CMAKE_PREFIX_PATH"             : "$penv{ASWF_CMAKE_PREFIX_PATH}",
+                "MOONRAY_DEPENDENCY_PREFIX"     : "/usr/local",
                 "PYTHON_EXECUTABLE"             : "python3",
                 "BOOST_PYTHON_COMPONENT_NAME"   : "python310",
                 "ABI_VERSION"                   : "0",
