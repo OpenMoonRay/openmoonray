@@ -182,35 +182,13 @@ jobs:
             echo "no stale paths found"
           fi
 
-      # Workaround: mr-usd26-ndr-removed — USD 26.x removed the standalone ndr/ component
-      # that moonray_sdr_plugins depends on. Until it's ported to the SDR
-      # API, disable that subdirectory for USD >= 26 so the rest of the
-      # hydra build is unaffected.
-      - name: Patch moonray for USD 26+ NDR removal
-        run: |
-          USD_VER=$(grep -m1 '#define PXR_VERSION ' \
-            /usr/local/include/pxr/pxr.h 2>/dev/null | awk '{print $3}' || echo 0)
-          echo "USD version code: ${USD_VER}"
-          if [ "${USD_VER}" -ge 2600 ] 2>/dev/null; then
-            HYDRA_CMAKE="${GITHUB_WORKSPACE}/moonray/hydra/CMakeLists.txt"
-            sed -i \
-              's|^add_subdirectory(moonray_sdr_plugins)|# disabled: NDR removed in USD 26.x\n# add_subdirectory(moonray_sdr_plugins)|' \
-              "$HYDRA_CMAKE"
-            echo "Disabled moonray_sdr_plugins for USD ${USD_VER} (NDR removed in USD 26.x)"
-          else
-            echo "USD ${USD_VER} < 2600, moonray_sdr_plugins left enabled"
-          fi
-
-      # The preset reads the env vars exported above. Also applies two more
-      # workarounds encoded directly in CMakeCIPresets.json (JSON has no
+      # The preset reads the env vars exported above. Also applies one more
+      # workaround encoded directly in CMakeCIPresets.json (JSON has no
       # comment syntax, so noted here instead):
       #   img-opensubdiv-global-targets — CMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON,
       #            since OpenSubdiv's imported targets aren't declared GLOBAL
-      #   mr-findtbb-cmake4-compat — CMAKE_POLICY_VERSION_MINIMUM=3.5 on 2026+,
-      #            since moonray's FindTBB.cmake declares a cmake_minimum_required
-      #            too old for cmake 4.x to accept
       # Externalized into .github/ci-scripts/ so a contributor can reproduce
-      # these two steps locally inside an aswf/ci-moonray container.
+      # this step locally inside an aswf/ci-moonray container.
       - name: Configure CMake
         env:
           CMAKE_PRESET: ${{ inputs.cmake_preset }}

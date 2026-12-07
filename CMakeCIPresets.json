@@ -123,8 +123,7 @@
                 "BUILD_QT_APPS": "OFF",
                 "Python3_EXECUTABLE": "/usr/local/bin/python3.13",
                 "Python3_LIBRARY": "/usr/local/lib/libpython3.13.so",
-                "Python3_INCLUDE_DIR": "/usr/local/include/python3.13",
-                "CMAKE_POLICY_VERSION_MINIMUM": "3.5"
+                "Python3_INCLUDE_DIR": "/usr/local/include/python3.13"
             }
         },
         {
