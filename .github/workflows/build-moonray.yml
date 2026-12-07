@@ -89,8 +89,9 @@ jobs:
           echo "BUILD_DIR=$PARENT/build" >> "$GITHUB_ENV"
           echo "INSTALL_DIR=$PARENT/installs/openmoonray" >> "$GITHUB_ENV"
 
-      # Workaround: IMG-05 — a handful of system libs used by MoonRay aren't
-      # included in the ci-moonray image and must be installed here.
+      # Workaround: img-missing-system-libs — a handful of system libs used
+      # by MoonRay aren't included in the ci-moonray image and must be
+      # installed here.
       - name: Install missing system dependencies
         run: |
           dnf install -y epel-release 2>/dev/null || true
@@ -161,7 +162,7 @@ jobs:
             { [ -n "$EMBREE_DIR" ] && echo "embree_DIR=${EMBREE_DIR}";         } || true
           } >> "$GITHUB_ENV"
 
-      # Workaround: IMG-04 — some cmake files deployed into /usr/local
+      # Workaround: img-stale-conan-paths — some cmake files deployed into /usr/local
       # (including pxrConfig.cmake itself) retain stale absolute
       # /opt/conan_home/... paths from the image build environment. Rewrite
       # them to /usr/local, where the packages actually live at runtime.
@@ -181,7 +182,7 @@ jobs:
             echo "no stale paths found"
           fi
 
-      # Workaround: MR-B — USD 26.x removed the standalone ndr/ component
+      # Workaround: mr-usd26-ndr-removed — USD 26.x removed the standalone ndr/ component
       # that moonray_sdr_plugins depends on. Until it's ported to the SDR
       # API, disable that subdirectory for USD >= 26 so the rest of the
       # hydra build is unaffected.
@@ -203,10 +204,10 @@ jobs:
       # The preset reads the env vars exported above. Also applies two more
       # workarounds encoded directly in CMakeCIPresets.json (JSON has no
       # comment syntax, so noted here instead):
-      #   IMG-07 — CMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON, since OpenSubdiv's
-      #            imported targets aren't declared GLOBAL
-      #   MR-C   — CMAKE_POLICY_VERSION_MINIMUM=3.5 on 2026+, since
-      #            moonray's FindTBB.cmake declares a cmake_minimum_required
+      #   img-opensubdiv-global-targets — CMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON,
+      #            since OpenSubdiv's imported targets aren't declared GLOBAL
+      #   mr-findtbb-cmake4-compat — CMAKE_POLICY_VERSION_MINIMUM=3.5 on 2026+,
+      #            since moonray's FindTBB.cmake declares a cmake_minimum_required
       #            too old for cmake 4.x to accept
       # Externalized into .github/ci-scripts/ so a contributor can reproduce
       # these two steps locally inside an aswf/ci-moonray container.
@@ -215,7 +216,7 @@ jobs:
           CMAKE_PRESET: ${{ inputs.cmake_preset }}
         run: .github/ci-scripts/ci-configure.bash
 
-      # Workaround: B8 — HVD_VALIDATE's null-pointer-offset UB (a pre-existing,
+      # Workaround: bug-hvd-validate-ub — HVD_VALIDATE's null-pointer-offset UB (a pre-existing,
       # known bug) now fires as a hard UBSan abort during the MaterialX codegen
       # step's dlopen() of scene_rdl2, under the sanitizer preset. Deferred
       # (not yet fixed): don't let it fail the whole job — real Configure/Build
@@ -303,10 +304,11 @@ jobs:
           name: disk-usage-before-install-${{ inputs.cmake_preset }}-${{ github.sha }}
           path: /tmp/disk-usage-before-install.txt
 
-      # Workaround: B8 — under the sanitizer preset, Build's MaterialX codegen
-      # step aborts on B8 before generating shaders.py (see the Build step
-      # above), so Install then fails for real trying to install that
-      # missing file. continue-on-error here for the same reason as Build.
+      # Workaround: bug-hvd-validate-ub — under the sanitizer preset, Build's
+      # MaterialX codegen step aborts on this bug before generating
+      # shaders.py (see the Build step above), so Install then fails for
+      # real trying to install that missing file. continue-on-error here
+      # for the same reason as Build.
       - name: Install
         if: ${{ !inputs.skip_smoke_tests }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
