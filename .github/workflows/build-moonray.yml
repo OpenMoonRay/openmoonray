@@ -246,41 +246,26 @@ jobs:
           find "$BUILD_DIR" -name '*.o' -delete 2>/dev/null || true
           echo "After:"; du -sh "$BUILD_DIR" 2>/dev/null || true
 
-      # Diagnostic for a currently-unexplained Install-step failure (CY2026
-      # Release): the runner's logs aren't being captured at all when it
-      # happens, a signature of the runner process being killed outright
-      # (OOM/disk-exhaustion) rather than a normal command failure. Written
-      # to a file and uploaded as an artifact (not just stdout) because
-      # that job's entire log blob fails to finalize when the runner is
-      # killed mid-job — artifact storage is a separate, more reliable path.
+      # Diagnostic for triaging disk-space issues on the runner.
       - name: Disk usage before Install
         if: always()
         run: |
-          {
-            echo "=== df -h ==="
-            df -h
-            echo "=== du -sh BUILD_DIR ==="
-            du -sh "$BUILD_DIR" 2>/dev/null || true
-            echo "=== du -sh INSTALL_DIR ==="
-            du -sh "${INSTALL_DIR:-$HOME}" 2>/dev/null || true
-            echo "=== mount (filesystems in play) ==="
-            mount | grep -E "on (/|/__w|/__t|/opt) " || true
-            echo "=== du -h --max-depth=1 / (top-level culprits) ==="
-            du -h --max-depth=1 / 2>&1 || true
-            echo "=== du -h --max-depth=2 /__w (workspace breakdown) ==="
-            du -h --max-depth=2 /__w 2>&1 || true
-            echo "=== du -h --max-depth=1 /opt (ccache/conan/etc) ==="
-            du -h --max-depth=1 /opt 2>&1 || true
-            echo "=== free -h ==="
-            free -h 2>/dev/null || true
-          } | tee /tmp/disk-usage-before-install.txt
-
-      - name: Upload disk usage diagnostic
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: disk-usage-before-install-${{ inputs.cmake_preset }}-${{ github.sha }}
-          path: /tmp/disk-usage-before-install.txt
+          echo "=== df -h ==="
+          df -h
+          echo "=== du -sh BUILD_DIR ==="
+          du -sh "$BUILD_DIR" 2>/dev/null || true
+          echo "=== du -sh INSTALL_DIR ==="
+          du -sh "${INSTALL_DIR:-$HOME}" 2>/dev/null || true
+          echo "=== mount (filesystems in play) ==="
+          mount | grep -E "on (/|/__w|/__t|/opt) " || true
+          echo "=== du -h --max-depth=1 / (top-level culprits) ==="
+          du -h --max-depth=1 / 2>&1 || true
+          echo "=== du -h --max-depth=2 /__w (workspace breakdown) ==="
+          du -h --max-depth=2 /__w 2>&1 || true
+          echo "=== du -h --max-depth=1 /opt (ccache/conan/etc) ==="
+          du -h --max-depth=1 /opt 2>&1 || true
+          echo "=== free -h ==="
+          free -h 2>/dev/null || true
 
       # Workaround: bug-hvd-validate-ub — under the sanitizer preset, Build's
       # MaterialX codegen step aborts on this bug before generating
