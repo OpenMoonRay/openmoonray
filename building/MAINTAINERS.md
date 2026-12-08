@@ -545,6 +545,14 @@ dependency builds select the same installation. Recorded library search paths le
 the installed Python find its libraries without requiring a global library-path
 override.
 
+On macOS, the Python recipe disables `pipe2` and `dup3` configure detections so
+Python uses its compatible `pipe`/`dup2` fallbacks. New SDKs can link these APIs
+even when they are unavailable on the deployment target, causing runtime crashes
+(including during `ensurepip`). OpenSSL's automatic rpath option is also disabled
+on macOS: it generates `-rpath=...`, which Apple's linker rejects. The recipe's
+explicit `-Wl,-rpath,...` already covers the profile library directory. Linux
+retains automatic OpenSSL rpath handling and normal function detection.
+
 Houdini integration is an exception: MoonRay's Houdini USD integration uses
 Houdini's Python development files. The profile's Python is still built for other
 dependencies; selecting Houdini does not replace Python throughout the superbuild.

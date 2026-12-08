@@ -999,6 +999,50 @@ class OpenSSLTrustContracts(unittest.TestCase):
                 self.assertFalse((self.prefix / "cert.pem").is_symlink())
 
 
+class PythonRecipeContracts(unittest.TestCase):
+    def test_platform_configure_arguments_preserve_macos_compatibility(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            prefix = base / "dependency prefix"
+            script = base / "recipe.cmake"
+            # Capture the arguments passed by the real recipe to the build helper.
+            script.write_text(textwrap.dedent(f"""\
+                cmake_minimum_required(VERSION 3.24)
+                set(MOONRAY_PREFIX "{prefix}")
+                set(PYTHON_VERSION 3.11.13)
+                set(PYTHON_SHA256 unused)
+                function(moonray_make_dep name)
+                    cmake_parse_arguments(DEP "" "" "CONFIGURE_ARGS;ARTIFACTS;DEPENDS;URL;SHA256" ${{ARGN}})
+                    file(WRITE "{base}/arguments" "")
+                    foreach(arg IN LISTS DEP_CONFIGURE_ARGS)
+                        file(APPEND "{base}/arguments" "${{arg}}\\n")
+                    endforeach()
+                endfunction()
+                include("{REPO}/building/recipes/python.cmake")
+            """))
+            for apple in ("ON", "OFF"):
+                with self.subTest(apple=apple):
+                    result = subprocess.run(
+                        ["cmake", f"-DAPPLE={apple}", "-P", str(script)],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    arguments = (base / "arguments").read_text().splitlines()
+                    self.assertIn(f"--with-openssl={prefix}", arguments)
+                    self.assertIn(f"LDFLAGS=-Wl,-rpath,{prefix}/lib", arguments)
+                    self.assertIn("--enable-shared", arguments)
+                    self.assertIn("--with-ensurepip=install", arguments)
+                    if apple == "ON":
+                        self.assertIn("ac_cv_func_pipe2=no", arguments)
+                        self.assertIn("ac_cv_func_dup3=no", arguments)
+                        self.assertIn("--with-openssl-rpath=no", arguments)
+                        self.assertNotIn("--with-openssl-rpath=auto", arguments)
+                    else:
+                        self.assertFalse(any(arg.startswith("ac_cv_func_") for arg in arguments))
+                        self.assertIn("--with-openssl-rpath=auto", arguments)
+                        self.assertNotIn("--with-openssl-rpath=no", arguments)
+
+
 class CompilerContracts(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
