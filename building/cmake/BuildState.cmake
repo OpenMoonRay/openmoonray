@@ -110,10 +110,18 @@ function(moonray_check_build_state out_fingerprint)
     message(
         FATAL_ERROR
             "${reason} for ${MOONRAY_PROFILE}.\n"
-            "Refusing to reuse potentially stale dependencies. Use a new MOONRAY_WORK_ROOT "
-            "and a fresh -B directory, or clean this profile before configuring again.\n"
-            "CI: dispatch with Clean checked. Community builds: see "
-            "building/README.md#rebuilding.\n"
-            "Do not delete only the fingerprint; this does not rebuild dependencies."
+            "Refusing to reuse potentially stale dependencies. Remove this profile's "
+            "saved state, then reconfigure:\n"
+            "  rm -rf ${MOONRAY_WORK_ROOT}/build/${MOONRAY_PROFILE} "
+            "${MOONRAY_WORK_ROOT}/build-moonray/${MOONRAY_PROFILE}-release "
+            "${MOONRAY_WORK_ROOT}/install/${MOONRAY_PROFILE}-deps "
+            "${MOONRAY_WORK_ROOT}/install/${MOONRAY_PROFILE}-moonray-release "
+            "${MOONRAY_WORK_ROOT}/install/${MOONRAY_PROFILE}-moonray-debug "
+            "${MOONRAY_WORK_ROOT}/context/${MOONRAY_PROFILE} "
+            "${MOONRAY_WORK_ROOT}/src/${MOONRAY_PROFILE}\n"
+            "This keeps downloads/ and other profiles untouched. See "
+            "building/README.md#rebuilding for details.\n"
+            "Do not delete only the fingerprint file under context/${MOONRAY_PROFILE}/; "
+            "that leaves the stale dependencies it describes in place."
     )
 endfunction()
