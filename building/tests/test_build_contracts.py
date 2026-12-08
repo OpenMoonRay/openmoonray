@@ -1006,24 +1006,29 @@ class PythonRecipeContracts(unittest.TestCase):
             prefix = base / "dependency prefix"
             script = base / "recipe.cmake"
             # Capture the arguments passed by the real recipe to the build helper.
-            script.write_text(textwrap.dedent(f"""\
+            # `set(APPLE ...)` here, not a `-DAPPLE=` cache override: CMake's script
+            # mode re-derives APPLE from the real host platform, which would silently
+            # win over a command-line override when run on an actual Mac.
+            script_template = textwrap.dedent(f"""\
                 cmake_minimum_required(VERSION 3.24)
+                set(APPLE {{apple}})
                 set(MOONRAY_PREFIX "{prefix}")
                 set(PYTHON_VERSION 3.11.13)
                 set(PYTHON_SHA256 unused)
                 function(moonray_make_dep name)
-                    cmake_parse_arguments(DEP "" "" "CONFIGURE_ARGS;ARTIFACTS;DEPENDS;URL;SHA256" ${{ARGN}})
+                    cmake_parse_arguments(DEP "" "" "CONFIGURE_ARGS;ARTIFACTS;DEPENDS;URL;SHA256" ${{{{ARGN}}}})
                     file(WRITE "{base}/arguments" "")
                     foreach(arg IN LISTS DEP_CONFIGURE_ARGS)
-                        file(APPEND "{base}/arguments" "${{arg}}\\n")
+                        file(APPEND "{base}/arguments" "${{{{arg}}}}\\n")
                     endforeach()
                 endfunction()
                 include("{REPO}/building/recipes/python.cmake")
-            """))
-            for apple in ("ON", "OFF"):
+            """)
+            for apple in ("TRUE", "FALSE"):
                 with self.subTest(apple=apple):
+                    script.write_text(script_template.format(apple=apple))
                     result = subprocess.run(
-                        ["cmake", f"-DAPPLE={apple}", "-P", str(script)],
+                        ["cmake", "-P", str(script)],
                         capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -1032,7 +1037,7 @@ class PythonRecipeContracts(unittest.TestCase):
                     self.assertIn(f"LDFLAGS=-Wl,-rpath,{prefix}/lib", arguments)
                     self.assertIn("--enable-shared", arguments)
                     self.assertIn("--with-ensurepip=install", arguments)
-                    if apple == "ON":
+                    if apple == "TRUE":
                         self.assertIn("ac_cv_func_pipe2=no", arguments)
                         self.assertIn("ac_cv_func_dup3=no", arguments)
                         self.assertIn("--with-openssl-rpath=no", arguments)
