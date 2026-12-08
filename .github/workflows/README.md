@@ -78,6 +78,68 @@ not bugs being papered over:
   anonymous-namespace symbol collisions across `.cc` files that unity
   builds can't tolerate. Noted as history, not an active workaround.
 
+## Known infrastructure issue: CY2026 runs out of disk space
+
+**Problem:** the CY2026 job intermittently fails before any of our own steps
+run at all — the job dies at GitHub's automatic "Initialize containers"
+step with the runner's own worker process crashing
+(`System.IO.IOException: No space left on device`, writing its own
+diagnostic log). None of our in-job disk-cleanup steps get a chance to run,
+because this happens while GitHub is still pulling/unpacking the
+`aswf/ci-moonray` image, before our workflow's own steps start.
+
+**Root cause:** GitHub-hosted `ubuntu-latest` runners only *guarantee*
+14GB of free disk — the real free space is highest when a runner image is
+first released and shrinks over that image's lifecycle as more
+preinstalled tools accumulate (confirmed directly by GitHub's own
+maintainers: [actions/runner-images#13528](https://github.com/actions/runner-images/issues/13528)).
+The runner's root filesystem is ~72-73GB total, of which the OS and
+preinstalled software already consume ~59GB, leaving that ~14GB. The
+`aswf/ci-moonray:2026` image alone is >11GB once decompressed on disk, so
+it can consume most or all of that remaining budget by itself, before our
+build even starts. This isn't unique to us — several other ASWF projects
+(OpenImageIO, `aswf-docker`'s own CI) have hit the identical failure mode
+against their own large VFX-Platform images.
+
+The `aswf/ci-moonray` images aren't unusually bloated — `:2026`'s LLVM/clang
+toolchain already uses combined shared libraries (`libLLVM.so`,
+`libclang-cpp.so`) rather than large statically-linked CLI tools — but
+upstream `aswf-docker` is actively shrinking images further (e.g. a newer
+`clang20.3`-based foundation layer, trimming build-time Conan caches from
+image layers), so this may partially self-resolve on a future image bump.
+
+**Why our existing "Free disk space" steps don't help:** they run inside
+the already-started container, after the image has already been pulled —
+too late to free up the host-level space (preinstalled `dotnet`, Android
+SDK, Haskell, Swift, Julia, browsers, etc.) that the image pull itself
+competes with.
+
+**Proposed fix (not yet implemented):** drop the job-level `container:`
+directive and run on a bare `ubuntu-latest` runner instead, mirroring the
+pattern `aswf-docker`'s own CI and OpenImageIO already use for this exact
+problem:
+
+1. Run a host-level cleanup step first (`apt-get remove` large preinstalled
+   packages, `docker system prune -a`) — reclaims tens of GB that's
+   currently locked away before the image is ever pulled.
+2. Explicitly `docker pull` the image and start it as a long-lived
+   container (`docker run -d ... sleep infinity`), with the workspace
+   bind-mounted in.
+3. Rewrite every build/test step to run via `docker exec` into that
+   container instead of relying on GitHub's automatic container-step
+   execution.
+4. Add an `if: always()` cleanup step to stop/remove the container at the
+   end of the job.
+
+This keeps per-step granularity and `continue-on-error` (needed by the
+Sanitizer variant), at the cost of rewriting every step's `run:` block to
+go through `docker exec`, and taking on manual env var/working-directory/
+container-lifecycle management that `container:` currently provides for
+free. It's a real rewrite, not a small patch — tracked as a likely-needed
+follow-up rather than something to defer indefinitely, since the
+underlying disk budget is shrinking across the whole GitHub-hosted-runner
+fleet, not just for us.
+
 ## Other workflows in this directory
 
 These predate/are separate from the `ci.yml`/`build-moonray.yml` pair above
