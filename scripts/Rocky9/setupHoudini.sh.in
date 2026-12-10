@@ -1,0 +1,43 @@
+# B026/B040: see building/MAINTAINERS.md (experimental, no licensed runtime validation).
+# Source after Houdini's houdini_setup, using the same SDK as the build.
+
+case "@MOONRAY_DEPENDENCY_PROFILE@" in
+    rocky9-*-houdini21) ;;
+    *)
+        echo "ERROR: This helper requires a Rocky Houdini 21 profile build." >&2
+        return 1 2>/dev/null || exit 1
+        ;;
+esac
+
+omr_install_dir="${MOONRAY_INSTALL_DIR:-@CMAKE_INSTALL_PREFIX@}"
+if [[ -z "${HFS:-}" || ! -f "${HFS}/houdini_setup" || ! -d "${HFS}/dsolib" ]]; then
+    echo "ERROR: Initialize Houdini first by sourcing houdini_setup from its installation directory." >&2
+    return 1 2>/dev/null || exit 1
+fi
+if ! grep -Eq 'VERSION="21\.0\.[0-9]+"' "${HFS}/toolkit/cmake/HoudiniConfig.cmake" 2>/dev/null; then
+    echo "ERROR: Expected Houdini 21.0 SDK metadata under HFS='${HFS}'." >&2
+    return 1 2>/dev/null || exit 1
+fi
+if [[ ! -f "${omr_install_dir}/plugin/hd_moonray.so" ||
+      ! -f "${omr_install_dir}/plugin/pxr/plugInfo.json" ||
+      ! -f "${omr_install_dir}/plugin/pxr/hd_moonray/plugInfo.json" ||
+      ! -d "${omr_install_dir}/rdl2dso" || ! -d "${omr_install_dir}/shader_json" ]]; then
+    echo "ERROR: MoonRay plugin, DSOs, or shader descriptions are missing under '${omr_install_dir}'. Complete the Houdini-profile installation first." >&2
+    return 1 2>/dev/null || exit 1
+fi
+
+# Do not source standalone setup.sh: it adds dependency Python paths and may run
+# the shader exporter. Leave Houdini's Python and library-loader environment intact.
+export MOONRAY_INSTALL_DIR="${omr_install_dir}"
+export PATH="${omr_install_dir}/bin:${PATH}"
+export REL="${omr_install_dir}"
+export REZ_MOONRAY_ROOT="${omr_install_dir}"
+export RDL2_DSO_PATH="${omr_install_dir}/rdl2dso.proxy:${omr_install_dir}/rdl2dso"
+export MOONRAY_CLASS_PATH="${omr_install_dir}/shader_json"
+export ARRAS_SESSION_PATH="${omr_install_dir}/sessions"
+export PXR_PLUGINPATH_NAME="${omr_install_dir}/plugin/pxr${PXR_PLUGINPATH_NAME:+:${PXR_PLUGINPATH_NAME}}"
+export PXR_PLUGIN_PATH="${omr_install_dir}/plugin/pxr${PXR_PLUGIN_PATH:+:${PXR_PLUGIN_PATH}}"
+# Keep Houdini's default search paths when no custom HOUDINI_PATH was supplied.
+export HOUDINI_PATH="${omr_install_dir}/houdini:${omr_install_dir}/plugin/houdini:${HOUDINI_PATH:-&}"
+
+echo "Experimental Rocky Houdini environment configured; plugin loading and rendering are not validated."

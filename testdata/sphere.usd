@@ -5,7 +5,7 @@ def Camera "shot_cam"
     matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0.5, 10, 1) )
     uniform token[] xformOpOrder = ["xformOp:transform"]
 
-    string focalLength = "test"
+    float focalLength = 50
 }
 
 def DistantLight "d_light"
