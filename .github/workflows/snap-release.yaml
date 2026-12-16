@@ -1,0 +1,33 @@
+name: Snap release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: jlumbroso/free-disk-space@3e0187054f9c4bc1f55a743792872df36b2d88e0
+      with:
+        tool-cache: true
+    - uses: actions/checkout@v6
+      with:
+        ref: ${{ github.event.release.tag_name }}
+        fetch-depth: 0
+        fetch-tags: true
+        submodules: "recursive"
+    - uses: snapcore/action-build@v1
+      id: build
+    - uses: actions/upload-artifact@v4
+      with:
+        name: snap
+        path: ${{ github.workspace }}/*.snap
+        retention-days: 30
+    - name: Publish to candidate
+      uses: snapcore/action-publish@v1
+      env:
+        SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+      with:
+        snap: ${{ steps.build.outputs.snap }}
+        release: candidate
