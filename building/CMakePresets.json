@@ -1,0 +1,110 @@
+{
+  "version": 3,
+  "vendor": {
+    "openmoonray.org/build-reference": {
+      "B004": "MAINTAINERS.md#b004",
+      "B008": "MAINTAINERS.md#b008",
+      "B009": "MAINTAINERS.md#b009",
+      "B002": "MAINTAINERS.md#b002"
+    }
+  },
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "rocky9-vfx2026",
+      "displayName": "Rocky 9, VFX Reference Platform CY2026",
+      "generator": "Unix Makefiles",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "rocky9-vfx2026",
+        "MOONRAY_PROFILE_FILE": "vfx2026.cmake"
+      }
+    },
+    {
+      "name": "macos-vfx2026",
+      "displayName": "macOS (Apple silicon), VFX Reference Platform CY2026",
+      "generator": "Unix Makefiles",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "macos-vfx2026",
+        "MOONRAY_PROFILE_FILE": "vfx2026.cmake"
+      }
+    },
+    {
+      "name": "rocky9-vfx2025",
+      "displayName": "Rocky 9, VFX Reference Platform CY2025",
+      "generator": "Unix Makefiles",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "rocky9-vfx2025",
+        "MOONRAY_PROFILE_FILE": "vfx2025.cmake"
+      }
+    },
+    {
+      "name": "macos-vfx2025",
+      "displayName": "macOS (Apple silicon), VFX Reference Platform CY2025",
+      "generator": "Unix Makefiles",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "macos-vfx2025",
+        "MOONRAY_PROFILE_FILE": "vfx2025.cmake"
+      }
+    },
+    {
+      "name": "rocky9-vfx2025-houdini21",
+      "displayName": "Rocky 9, CY2025, Houdini 21 USD (build only)",
+      "inherits": "rocky9-vfx2025",
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "rocky9-vfx2025-houdini21",
+        "MOONRAY_USE_HOUDINI_USD": "ON"
+      }
+    },
+    {
+      "name": "macos-vfx2025-houdini21",
+      "displayName": "macOS (Apple silicon), CY2025, Houdini 21 USD",
+      "inherits": "macos-vfx2025",
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "macos-vfx2025-houdini21",
+        "MOONRAY_USE_HOUDINI_USD": "ON"
+      }
+    },
+    {
+      "name": "rocky9-vfx2026-xpu",
+      "displayName": "Rocky 9, VFX Reference Platform CY2026, XPU (CUDA/OptiX)",
+      "inherits": "rocky9-vfx2026",
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "rocky9-vfx2026-xpu",
+        "MOONRAY_USE_OPTIX": "ON"
+      }
+    },
+    {
+      "name": "rocky9-vfx2025-xpu",
+      "displayName": "Rocky 9, VFX Reference Platform CY2025, XPU (CUDA/OptiX)",
+      "inherits": "rocky9-vfx2025",
+      "cacheVariables": {
+        "MOONRAY_PROFILE": "rocky9-vfx2025-xpu",
+        "MOONRAY_USE_OPTIX": "ON"
+      }
+    }
+  ]
+}

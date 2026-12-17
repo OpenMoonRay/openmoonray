@@ -1,0 +1,89 @@
+# Posts a notice to Slack whenever a new OpenMoonRay release is published.
+name: Publish Release Notice to Slack
+
+on:
+  release:
+    types:
+      - published
+      # published should cover both 'released' and 'prereleased'
+  # Allow re-sending the announcement manually, e.g. if the release event
+  # run failed. Provide the tag of an already-published release; the notes,
+  # title, and URL are fetched from that release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of the published release to announce (e.g. v2026.51.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Prepare Slack release summary
+      id: release
+      # Resolve the release (from the triggering release event, or from the
+      # tag given to workflow_dispatch), then extract just the "### Notes"
+      # section of the body for the Slack post. Slack has a ~3000-character
+      # per-block limit, and we don't want to spam channels with every
+      # bullet point anyway — the "View GitHub Release" button the notifier
+      # posts already links to the full notes. If a release ever omits a
+      # "### Notes" section, fall back to posting the full body (subject to
+      # the notifier's own length truncation) rather than nothing.
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        EVENT_NAME: ${{ github.event_name }}
+        INPUT_TAG: ${{ github.event.inputs.tag }}
+        RELEASE_NAME: ${{ github.event.release.name }}
+        RELEASE_URL: ${{ github.event.release.html_url }}
+        RELEASE_BODY: ${{ github.event.release.body }}
+      run: |
+        if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          release_json=$(gh release view "$INPUT_TAG" --repo "$REPO" --json name,url,body)
+          RELEASE_NAME=$(printf '%s' "$release_json" | jq -r '.name')
+          RELEASE_URL=$(printf '%s' "$release_json" | jq -r '.url')
+          RELEASE_BODY=$(printf '%s' "$release_json" | jq -r '.body')
+        fi
+
+        summary=$(printf '%s\n' "$RELEASE_BODY" | awk '/^### Notes/{flag=1; next} /^### /{if (flag) exit} flag')
+        if [ -z "$(printf '%s' "$summary" | tr -d '[:space:]')" ]; then
+          summary="$RELEASE_BODY"
+        fi
+
+        {
+          echo "version=$RELEASE_NAME"
+          echo "url=$RELEASE_URL"
+        } >> "$GITHUB_OUTPUT"
+        delimiter="EOF_$(date +%s)_$RANDOM"
+        {
+          echo "notes<<$delimiter"
+          printf '%s\n' "$summary"
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Notify #release-announcements
+      uses: linuxfoundation/slack-release-notifier@3175c5a526af7aa9ffd458241f9d28de81363b69 # 20261119
+      with:
+        project_name: "MoonRay"
+        slack_bot_token: ${{ secrets.SLACK_BOT_TOKEN }}
+        slack_channel: "#release-announcements"
+        project_logo: "https://artwork.aswf.io/projects/moonray/rgb/color/moonray-rgb-color.png"
+        release_version: ${{ steps.release.outputs.version }}
+        release_url: ${{ steps.release.outputs.url }}
+        release_notes: ${{ steps.release.outputs.notes }}
+
+    - name: Notify #moonray
+      uses: linuxfoundation/slack-release-notifier@3175c5a526af7aa9ffd458241f9d28de81363b69 # 20261119
+      with:
+        project_name: "MoonRay"
+        slack_bot_token: ${{ secrets.SLACK_BOT_TOKEN }}
+        slack_channel: "#moonray"
+        project_logo: "https://artwork.aswf.io/projects/moonray/rgb/color/moonray-rgb-color.png"
+        release_version: ${{ steps.release.outputs.version }}
+        release_url: ${{ steps.release.outputs.url }}
+        release_notes: ${{ steps.release.outputs.notes }}

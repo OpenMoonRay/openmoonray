@@ -1,0 +1,80 @@
+# Copyright 2023-2024 DreamWorks Animation LLC
+# SPDX-License-Identifier: Apache-2.0
+
+# Sets up the environment variables needed to run this MoonRay install.
+# Usage: source <install dir>/scripts/setup.sh
+# B024: see building/MAINTAINERS.md#b024 (runtime discovery without Rez).
+#
+# Installation paths are set when CMake configures this file.
+# Set DEPS_PREFIX to override the configured dependency prefix.
+
+omr_root="@CMAKE_INSTALL_PREFIX@"
+deps_prefix="${DEPS_PREFIX:-@MOONRAY_DEPENDENCY_PREFIX@}"
+
+if [ ! -d "${deps_prefix}" ]
+then
+    echo "ERROR: dependencies prefix '${deps_prefix}' not found. Set DEPS_PREFIX to where the dependencies are installed."
+    return 1 2>/dev/null || exit 1
+fi
+
+echo "Setting up MoonRay in ${omr_root}"
+echo "Using dependencies in ${deps_prefix}"
+
+# NB required for Arras to function (it needs to find execComp)
+# The dependencies come before the host, so that tools such as usdrecord and python3 match
+# the libraries MoonRay was built with (macOS ships its own usdrecord).
+export PATH="${omr_root}/bin:${deps_prefix}/bin:${PATH}"
+
+# Python modules for the USD interface and for the RATS tests
+_moonray_find_python_paths()
+{
+    # Missing optional directories must not trigger Zsh's NOMATCH error.
+    if [ -n "${ZSH_VERSION:-}" ]; then
+        setopt localoptions nonomatch
+    fi
+    unset deps_site_packages omr_site_packages
+    for dir in "${deps_prefix}"/lib/python3.*/site-packages "${deps_prefix}"/lib64/python3.*/site-packages
+    do
+        if [ -d "${dir}" ]; then deps_site_packages="${dir}"; break; fi
+    done
+    for dir in "${omr_root}"/python/lib/python3.*
+    do
+        if [ -d "${dir}" ]; then omr_site_packages="${dir}"; break; fi
+    done
+}
+_moonray_find_python_paths
+unset -f _moonray_find_python_paths
+
+if [ -z "${deps_site_packages}" ]
+then
+    echo "ERROR: could not find python site-packages under ${deps_prefix}/lib or ${deps_prefix}/lib64"
+    return 1 2>/dev/null || exit 1
+fi
+export PYTHONPATH="${deps_prefix}/lib/python:${deps_site_packages}${omr_site_packages:+:${omr_site_packages}}${PYTHONPATH:+:${PYTHONPATH}}"   # lib/python holds OpenUSD's pxr module
+unset dir deps_site_packages omr_site_packages
+
+# tell moonray where to find dsos
+export RDL2_DSO_PATH="${omr_root}/rdl2dso"
+
+# tell moonray where to find shaders file for XPU mode.
+# it will look for ${REZ_MOONRAY_ROOT}/shaders/GPUShaders.ptx
+export REZ_MOONRAY_ROOT="${omr_root}"
+
+# tell Arras where to find session files
+export ARRAS_SESSION_PATH="${omr_root}/sessions"
+
+# tell Hydra Ndr plugins where to find shader descriptions
+export MOONRAY_CLASS_PATH="${omr_root}/shader_json"
+
+# add Hydra plugins to path
+export PXR_PLUGINPATH_NAME="${omr_root}/plugin/pxr${PXR_PLUGINPATH_NAME:+:${PXR_PLUGINPATH_NAME}}"
+export PXR_PLUGIN_PATH="${omr_root}/plugin/pxr${PXR_PLUGIN_PATH:+:${PXR_PLUGIN_PATH}}" # for legacy DWA USD builds
+
+# The install normally ships shader_json; generate it only if it is missing
+# B025: see building/MAINTAINERS.md#b025 (install-time generation and fallback).
+if [ ! -d "${omr_root}/shader_json" ]
+then
+    echo "Building shader descriptions..."
+    "${omr_root}/bin/rdl2_json_exporter" --out "${omr_root}/shader_json/" --sparse
+    echo "...done"
+fi

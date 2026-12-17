@@ -1,14 +1,17 @@
 # Building Open MoonRay
 
+For the profile-based build, use [README.md](README.md). Build-system constraints
+and their implementation references are cataloged in [MAINTAINERS.md](MAINTAINERS.md).
+
 ### Linux
-MoonRay currently builds on Linux systems. We test the build on Rocky Linux 9 (with GCC 11). It should be possible to build on other distributions, but often some adjustments are needed, especially regarding obtaining the necessary third-party dependencies. MoonRay can be built directly on a Linux system or inside a suitable Docker container.
+MoonRay currently builds on Linux systems. We test the build on Rocky Linux 9 (with GCC 14). It should be possible to build on other distributions, but often some adjustments are needed, especially regarding obtaining the necessary third-party dependencies. MoonRay can be built directly on a Linux system or inside a suitable Docker container.
 
 Support for GPU/XPU and building of the GUI tools are both options that can be turned off if you don't need them.
 
 The build process described here includes cloning the source, obtaining the required dependencies and building MoonRay itself. The details depend somewhat on the Linux distribution being used, whether you need compatibility with some other software or build framework, and where you want to install MoonRay. This document discusses the various alternatives. For more concrete instructions, look at the documents that discuss building on specific platforms.
 
 ### macOS
-MoonRay now also builds on macOS Apple silicon systems and can leverage the unified memory architecture for XPU mode. Much of the content in these general build instructions are applicable to macOS, although they were originally written for Linux builds. Look [here](macOS/macOS_build.md) for macOS specific instructions.
+MoonRay now also builds on macOS Apple silicon systems and can leverage the unified memory architecture for XPU mode. Much of the content in these general build instructions are applicable to macOS, although they were originally written for Linux builds. See the [building instructions](README.md) for macOS.
 
 ---
 ## MoonRay Source Repositories
@@ -42,69 +45,7 @@ The source for every repository will be downloaded and organised into a director
 ## Obtaining the dependencies
 ---
 
-MoonRay is dependent on a number of third-party libraries and tools. You can obtain these however you want, but the *openmoonray* repo defines a "canonical" process for selected platforms. 
-
-Rather than providing a list of dependencies and versions, we provide sets of scripts and CMake projects in the */building* directory of *openmoonray*. Running these scripts will install the dependencies onto the system. This has several advantages. Firstly, the scripts will always match the current source, and can be directly tested for accuracy by running them. Secondly, they contain build options and other settings, as well as specifying a particular version for each dependency. If your requirements fit what they do, you can simply run them directly to install the dependencies. If not, you can either modify them as appropriate, or use them as a reference.
-
-There are separate directories under */building* for obtaining dependencies based on OS or Linux distribution (currently Rocky Linux 9 and macOS Sonoma). The rest of this section describes how to use the scripts. They are designed to run in the *bash* shell.
-
-### 1. Packages
-
-The first step is to install required packages from the OS distribution. The availability of suitable package versions varies from distribution to distribution: for example, Rocky Linux 9 has more of the dependencies available than did Centos 7. If there is no suitable binary package for a dependency, you can download it as source and build it -- as discussed in the next section. The script to install the required packages is called *install_packages.sh*. It makes some changes to the current shell environment, so you should run it like this:
-
-```bash
-source building/Rocky9/install_packages.sh
-```
-
-Generally root permissions are necessary to install packages onto a system. It might be possible to install to an alternate location that doesn't require root permissions, but we have not tested this.
-
-*install_packages.sh* has two options. ***`--nocuda`*** skips installation of the CUDA libraries, and can be used if you are not building with GPU support. ***`--noqt`*** skips installation of the Qt libraries, and can be used if you are not building the GUI apps.
-
-**Compiler**
-
-The Rocky 9 script installs GCC 11. clang 13/15 should also work for MoonRay, but we have seen a few issues building the dependencies with clang.
-
-**CMake**
-
-The MoonRay build system requires CMake version at least 3.23.1 (mainly for ISPC support). This is newer than most distributions currently provide, so the *install_packages.sh* scripts download a version from the main CMake site.
-
-**CUDA**
-
-MoonRay's GPU support requires the NVidia CUDA libraries. It you are not planning to build with GPU support, then CUDA is not needed and you can run *install_packages.sh* with the --nocuda option
-
-**Qt 5**
-
-The GUI tools ***moonray_gui*** and ***arras_render*** are written using Qt 5. If you do not plan to build these GUI tools, you can run *install_packages.sh* with the --noqt option.
-
-### 2. Dependencies built from source
-
-The directories */building/macOS* and */building/Rocky9* also contain CMake projects that download and build the remaining dependencies from source. If you view the *CMakeLists.txt* files, you will see a series of ***ExternalProject_Add*** commands. Each one of these spawns a separate CMake environment that downloads, builds and installs a third-party package. You can view the full syntax for *ExternalProject_Add* [here](https://cmake.org/cmake/help/v3.23/module/ExternalProject.html), but in most cases it should be fairly clear what the options do. If you already have some of the dependencies installed, or you have some other way of obtaining them, you can comment out the corresponding command in *CMakeLists.txt*. You can also try changing options or versions if you need to : the project contains settings that we have tested, but they are not necessarily the only set that work.
-
-The procedure for running the dependencies CMake project is as follows:
-
-- Choose a build directory - can be anywhere, but I'll assume */build*. Run the cmake command, providing the location of *CMakeLists.txt* (I'll assume we're building for Rocky 9 and */source* contains a clone of the *openmoonray* repo):
-
-```bash
-mkdir /build
-cd /build
-cmake /source/building/Rocky9
-cmake --build . -- -j $(nproc)
-```
-
-The option *-j $(nproc)* tells make/cmake to use all available cores for building : you can change this to a number, or omit the option entirely for serial building.
-
-The projects are set up to build the individual dependencies serially : the DEPENDS line on each *ExternalProject_Add* forces this. Issues or errors in the build process tend to be less confusing when run this way, but you can try optimzing the dependencies to enable a faster, fully-parallel build if desired. Once the build is complete, you can delete the contents of the build directory.
-
-The dependency building projects don't have many configuration options. Generally, adapting the process to run on a different platform requires trial and error, producing multiple inter-related changes. We don't have any very practical way to capture the differences in a model that is any simpler than the scripts themselves. Therefore developing a new dependency install process in practice means producing a new set of scripts, similar to the set for Rocky 9.
-
-You can change the directory that the dependency build project installs to, using the variable *InstallRoot*. For example:
-
-```bash
-cmake /source/building/Rocky9 -DInstallRoot=~/moonray/dependencies
-cmake --build . -- -j $(nproc)
-```
-
-If you do this, you will also have to configure the main CMake build of MoonRay to find the dependencies in their alternate location. The default value of *InstallRoot* is */usr/local* : this corresponds to the default location that CMake looks at to find dependencies, and so with the default setting, the main MoonRay CMake will find the dependencies without further hints. The is discussed further below. 
+MoonRay depends on a number of third-party libraries and tools. The *building* directory contains a CMake superbuild that downloads, builds and installs all of them for a VFX Reference Platform profile (Rocky Linux 9 or macOS on Apple silicon), then builds MoonRay itself. See the [building instructions](README.md) for the prerequisites and commands. If you obtain the dependencies some other way, see *Finding Dependencies* below.
 
 ---
 ## Building MoonRay
@@ -112,16 +53,19 @@ If you do this, you will also have to configure the main CMake build of MoonRay 
 
 Once the dependencies are installed, you can run the main MoonRay CMake project. If you don't need to set any additional CMake configuration, the steps are as follows:
 
-- Start from an empty build directory, which can be anywhere.
+- Start from an empty build directory, which can be anywhere, and choose the installation directory during configuration.
 ```bash
-cmake <openmoonray root dir>
+cmake <openmoonray root dir> -DCMAKE_INSTALL_PREFIX=<install dir>
 cmake --build . -- -j $(nproc)
 ```
 
-- You can then install the build result wherever you want
+- Install into the configured directory.
 ```bash
-cmake --install . --prefix <install dir>
+cmake --install .
 ```
+
+Do not override the prefix at installation time: the runtime scripts embed the
+configured paths. To change the installation directory, reconfigure and rebuild.
 
 There are many different options supported by CMake, such as the choice of compiler to use, and whether to make a debug or release build. See the [CMake documentation](https://cmake.org/cmake/help/v3.23) for full coverage.
 
@@ -134,6 +78,7 @@ cmake --build . -- -j $(nproc)
 ```
 
 Setting ***-DBUILD_QT_APPS=NO*** will suppress building of the Qt applications *moonray_gui* and *arras_render*, which removes the dependency on Qt5 libraries.
+The profile builds make this choice by default ([B035](MAINTAINERS.md#b035)).
 
 Setting ***-DMOONRAY_USE_OPTIX=NO*** builds MoonRay without GPU support : CUDA and Optix are no longer required dependencies, but MoonRay will not use XPU mode or GPU denoising even if a GPU is present at run time.
 
@@ -142,12 +87,16 @@ Setting ***-DMOONRAY_USE_OPTIX=NO*** builds MoonRay without GPU support : CUDA a
 ---
 
 The installation contains a script ***scripts/setup.sh*** that sets up a shell environment suitable for running MoonRay:
+Its runtime discovery contract is documented in [B024](MAINTAINERS.md#b024).
 
 ```bash
 source <install dir>/scripts/setup.sh
 ```
 
-The MoonRay Hydra plugin requires class descriptions in JSON form to function. These are automatically built by *setup.sh* if they don't exist, but the command to build them manually is:
+When MoonRay was built through the dependency superbuild, *setup.sh* already knows where the dependencies are. Otherwise set `DEPS_PREFIX` to the dependencies' install prefix before sourcing it; this also overrides the built-in value. It adds the dependencies' Python modules to PYTHONPATH.
+
+The MoonRay Hydra plugin requires class descriptions in JSON form to function. `cmake --install` builds them into *shader_json*, and *setup.sh* builds them if they are missing. The command to build them manually is:
+See [B025](MAINTAINERS.md#b025) for the install-time generation and fallback.
 
 ```bash
 bin/rdl2_json_exporter --out <output dir>/ --sparse
@@ -165,8 +114,8 @@ The other environment variables set up by *setup.sh* are:
 | **ARRAS_SESSION_PATH = *release*/sessions** | *tells Arras where to find session files* |
 | **MOONRAY_CLASS_PATH = *release*/shader_json** | *tells Hydra Ndr plugins where to find shader descriptions (see above)* |
 | **PXR_PLUGINPATH_NAME += *release*/plugin/pxr** | *adds MoonRay Hydra plugins to Hydra plugin path* |
+| **PYTHONPATH += dependencies' site-packages** | *Python modules that come with USD and OpenImageIO* |
 
-*setup.py* doesn't set up PYTHONPATH to include the Python modules that come with USD. It doesn't need to be set for MoonRay's purposes, but the *hd_render* command will log a series of warnings that they are not found. This isn't harmful, because *hd_render* doesn't invoke Python code.
 
 ---
 ## Testing the install
@@ -249,13 +198,13 @@ If you systematically install all the dependencies somewhere other than */usr/lo
 ## CMake Presets
 ---
 
-CMake provides a ***presets*** mechanism, which can be useful to capture sets of CMake configuration options. They are contained in files called *CMakePresets.json* and *CMakeUserPresets.json*. The difference is that *CMakeUserPresets.json* is typically used for presets that you don't want to add to source control. The full documentation for presets is [here](https://cmake.org/cmake/help/v3.23/manual/cmake-presets.7.html).
+The top-level *CMakePresets.json* has presets that build MoonRay against the dependencies built by the superbuild; see [building MoonRay only](README.md#building-only-moonray). You can add your own to *CMakeUserPresets.json*, which is normally kept out of source control. The full documentation for presets is [here](https://cmake.org/cmake/help/v3.23/manual/cmake-presets.7.html).
 
 ---
 ## Building in a Docker container
 ---
 
-You can build MoonRay inside a Docker container: the process isn't really different than building directly on a machine. There are instructions for building in a container for Rocky 9, but the process may be different for other distributions.
+You can build MoonRay inside a Docker container: the process isn't really different than building directly on a machine. Updated container instructions, based on the published Open MoonRay Docker images, are planned.
 
 ### Container build tips
 
@@ -269,9 +218,9 @@ docker run --security-opt seccomp=unconfined -v <openmoonray source>:/source -v 
 
 You can save the current state of the container at any time using the docker commit command. However, note that this will not save the current shell environment : when you run the saved container it will start a new *bash* shell.
 
-You can use the docker build command to create an initial base container with the OS and the packages installed by *install_packages.sh*. This is done by writing a "Dockerfile" with the contents of *install_packages.sh* translated into docker build commands. You don't have to do this, and it is not documented further here.
+You can use the docker build command to create a base container with the OS packages from the [README prerequisites](README.md#1-prerequisites) already installed. You don't have to do this, and it is not documented further here.
 
-Running the GUI applications from inside a container requires X to be set up in the container. Exactly how to do this may depend on the X setup on the host, but the documented Rocky 9 process gives an example.
+Running the GUI applications from inside a container requires X to be set up in the container. Exactly how to do this may depend on the X setup on the host.
 
 ---
 ## Building the Repositories Separately

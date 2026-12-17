@@ -16,7 +16,4 @@ if (BUILD_MATERIALX_SHADERS)
     add_subdirectory(materialx_shaders)
 endif()
 add_subdirectory(scene_rdl2)
-
-if (${BUILD_QT_APPS})
-    add_subdirectory(moonray_gui)
-endif()
+add_subdirectory(moonray_gui)

@@ -1,4 +1,5 @@
 name: CI/RATS - macOS/M3
+# B029: see building/MAINTAINERS.md#b029 (studio CI, not clean-host validation).
 
 on:
   workflow_dispatch:
@@ -30,6 +31,8 @@ jobs:
     env:
       workspace: ${{ github.workspace }}
       retry_flags: --rerun-failed --output-on-failure
+      MOONRAY_WORK_ROOT: ${{ github.workspace }}/moonray-root
+      MOONRAY_INSTALL: ${{ github.workspace }}/moonray-root/install/macos-vfx2026-moonray-release
     runs-on: [self-hosted, macOS]
     steps:
       - name: Delay start
@@ -45,7 +48,7 @@ jobs:
         shell: bash
         run: |
           cd ${workspace}
-          rm -rf build-deps build source installs/openmoonray
+          rm -rf build "${MOONRAY_INSTALL}"
       - name: Clone openmoonray
         uses: actions/checkout@v5
         with:
@@ -54,35 +57,36 @@ jobs:
           token: ${{ secrets.BART_TOKEN }}
           submodules: recursive
           lfs: true
-      - name: Check for new dependencies
+      - name: Build dependencies
+        # B010: see building/MAINTAINERS.md#b010 (recipe hash invalidation).
+        # B004: see building/MAINTAINERS.md#b004 (Xcode/Metal profile).
         env:
             FORCE_REBUILD: ${{ inputs.force-rebuild-deps }}
         shell: bash
-        run: |
-          if ! cmp -s ${workspace}/CMakeLists.txt ${workspace}/source/openmoonray/building/macOS/CMakeLists.txt || [[ "${FORCE_REBUILD}" == "true" ]]
-          then
-            rm -rf ${workspace}/CMakeLists.txt ${workspace}/installs
-          fi
-      - name: Build dependencies
-        shell: bash
+        working-directory: ./source/openmoonray/building
         run: |
           umask 0
-          if [ ! -d ${workspace}/installs ]
+          # Wipe everything when the build definition changed (or on request), because
+          # the superbuild doesn't rebuild the dependents of a changed dependency.
+          # Docs and the scripts/ directory don't affect the build.
+          current=$(git ls-files -s CMakeLists.txt CMakePresets.json cmake profiles recipes patches | shasum -a 256)
+          if [[ "${FORCE_REBUILD}" == "true" || "${current}" != "$(cat "${MOONRAY_WORK_ROOT}/.recipes_hash" 2>/dev/null)" ]]
           then
-            mkdir -p ${workspace}/{installs/{bin,lib,include},build-deps}
-            cd ${workspace}/build-deps
-            cmake ${workspace}/source/openmoonray/building/macOS
-            cmake --build .
-            cp -f ${workspace}/source/openmoonray/building/macOS/CMakeLists.txt ${workspace}/CMakeLists.txt
+            rm -rf "${MOONRAY_WORK_ROOT}"
+            mkdir -p "${MOONRAY_WORK_ROOT}"
+            echo "${current}" > "${MOONRAY_WORK_ROOT}/.recipes_hash"
           fi
+          # The superbuild is incremental: it only rebuilds recipes whose inputs changed.
+          cmake --preset macos-vfx2026 -B "${MOONRAY_WORK_ROOT}/build" -DMOONRAY_WORK_ROOT="${MOONRAY_WORK_ROOT}"
+          cmake --build "${MOONRAY_WORK_ROOT}/build" --target dependencies
       - name: Build
         shell: bash
         working-directory: ./source/openmoonray
         run: |
           umask 0
-          mkdir -p ${workspace}/{installs/openmoonray,build}
-          cmake --preset dwa-macos-release
-          cmake --build --preset dwa-macos-release
+          cmake --preset macos-vfx2026-release -B "${workspace}/build" \
+              -DBUILD_MATERIALX_SHADERS=ON
+          cmake --build "${workspace}/build" --config Release --target install
           chmod -R go+w ${workspace}/build
       - name: Run unit tests
         env:
@@ -91,8 +95,33 @@ jobs:
         working-directory: ./build
         run: |
           umask 0
-          ctest ${{ env.unittest_flags }} || ctest ${{ env.unittest_flags }} ${{ env.retry_flags }}
-      - name: Run RATS tests
+          ctest ${{ env.unittest_flags }} || ctest -C Release -j $(sysctl -n hw.physicalcpu) ${{ env.retry_flags }}
+      - name: Report RATS start to Chat Room
+        if: ${{ !cancelled() && success() }}
+        continue-on-error: true
+        env:
+          ACTOR_NAME: ${{ steps.ResolveActorName.outputs.actorName }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          BRANCH_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY' | curl -X POST -H 'Content-Type: application/json' --url ${CHATROOM} --data-binary @-
+          import json
+          import os
+
+          lines = [
+              f'@{os.environ["ACTOR_NAME"]}',
+              f'💻 macOS/M3 RATS run on branch _<{os.environ["BRANCH_URL"]}|{os.environ["BRANCH_NAME"]}>_ has started',
+              f'<{os.environ["RUN_URL"]}|View workflow run>',
+              "",
+              "To monitor the RATS run live, run this command:",
+              "`rez-env rats_gui -c 'rats_gui --remote-host mactastic --macos --live'`",
+          ]
+          print(json.dumps({"text": "\n".join(lines)}))
+          PY
+      - id: RunRats
+        name: Run RATS tests
+        # B024: see building/MAINTAINERS.md#b024 (installed runtime setup).
         env:
           RATS_CANONICAL_DIR: /Applications/MoonRay/rats_canonicals
           rats_flags: -C Release -L rats -L 'render|diff' -j $(sysctl -n hw.physicalcpu)
@@ -100,8 +129,58 @@ jobs:
         working-directory: ./build
         run: |
           umask 0
-          source ${workspace}/installs/openmoonray/Release/scripts/setup.sh
-          ctest ${{ env.rats_flags }} || ctest ${{ env.rats_flags }} ${{ env.retry_flags }}
+          source ${MOONRAY_INSTALL}/scripts/setup.sh
+          rm -f "${RATS_LOG_FILE}"
+          # pipefail ensures the step still exits non-zero on test failure even though its output is piped through tee.
+          set -o pipefail
+          {
+            echo "RATS_CANONICAL_DIR=${RATS_CANONICAL_DIR}"
+            echo "RATS_ASSETS_DIR=${workspace}/source/openmoonray/rats/assets"
+            echo "source ${MOONRAY_INSTALL}/scripts/setup.sh"
+            ctest ${{ env.rats_flags }} || ctest -V -C Release -j $(sysctl -n hw.physicalcpu) ${{ env.retry_flags }}
+          } 2>&1 | tee "${RATS_LOG_FILE}"
+      - name: Report RATS failure to Chat Room
+        if: ${{ !cancelled() && steps.RunRats.outcome == 'failure' }}
+        env:
+          ACTOR_NAME: ${{ steps.ResolveActorName.outputs.actorName }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          BRANCH_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          export RATS_GUI_COMMAND="rez-env rats_gui -c 'rats_gui --remote-host mactastic --macos'"
+          export FAILED_TEST_COUNT=$(python3 workflow-scripts/.github/workflows/scripts/summarize_rats.py --failed-count build/rats_run.log)
+          python3 - <<'PY' | curl -X POST -H 'Content-Type: application/json' --url ${CHATROOM} --data-binary @-
+          import json
+          import os
+
+          failed_count = os.environ["FAILED_TEST_COUNT"]
+          failed_tests = f'{failed_count} {"test" if failed_count == "1" else "tests"} failed'
+          lines = [
+              f'@{os.environ["ACTOR_NAME"]}',
+              f'💻 macOS/M3 RATS run on branch _<{os.environ["BRANCH_URL"]}|{os.environ["BRANCH_NAME"]}>_ completed with a 🔴 status',
+              failed_tests,
+              "To review the results, run this command:",
+              f'`{os.environ["RATS_GUI_COMMAND"]}`',
+              f'<{os.environ["RUN_URL"]}|View workflow run>',
+          ]
+          print(json.dumps({"text": "\n".join(lines)}))
+          PY
+      - id: SaveRatsSession
+        name: Save RATS session
+        if: ${{ !cancelled() && inputs.rats_results_directory != '' && hashFiles('build/rats_run.log') != '' }}
+        env:
+          RATS_RESULTS_DIRECTORY: ${{ inputs.rats_results_directory }}
+          RATS_CANONICAL_DIR: /Applications/MoonRay/rats_canonicals
+        shell: bash
+        working-directory: ./build
+        run: |
+          session_dir="${RATS_RESULTS_DIRECTORY}/rats_results_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_rats"
+          python3 ../workflow-scripts/.github/workflows/scripts/save_rats_session.py rats_run.log "${session_dir}" \
+              --canonical-dir "${RATS_CANONICAL_DIR}"
+      - name: RATS Summary
+        if: ${{ !cancelled() && hashFiles('build/rats_run.log') != '' }}
+        run: python3 workflow-scripts/.github/workflows/scripts/summarize_rats.py build/rats_run.log
 
   StatusMessage:
     needs: CI_and_RATS
