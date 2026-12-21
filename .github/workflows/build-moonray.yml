@@ -3,6 +3,12 @@
 
 # Builds and tests MoonRay for one CI variant (one aswf/ci-moonray image +
 # cmake preset combination). Called once per variant from ci.yml.
+#
+# Runs on a bare ubuntu-latest runner and manually docker pull/run/exec's
+# the aswf/ci-moonray image (rather than using a job-level `container:`
+# directive), so a host-level disk cleanup step can run before the image is
+# pulled. See ci-scripts/ci-free-disk-space-host.bash and
+# ci-scripts/ci-start-container.bash for why.
 
 name: Build MoonRay
 
@@ -42,15 +48,6 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: aswf/ci-moonray:${{ inputs.aswf_version }}
-      # Official ASWF image with all moonray Conan dependencies baked in at
-      # $CONAN_HOME. Released at hub.docker.com/r/aswf/ci-moonray.
-
-    defaults:
-      run:
-        # All steps run inside the checked-out source directory.
-        working-directory: ${{ github.workspace }}
 
     steps:
       - name: Check out source (with submodules)
@@ -58,57 +55,25 @@ jobs:
         with:
           submodules: recursive
 
+      # Workaround: img-host-runner-disk-budget — must run before the image
+      # is pulled; see the script for the full explanation.
+      - name: Free disk space — host preinstalled tools
+        run: .github/ci-scripts/ci-free-disk-space-host.bash
+
+      - name: Start build container
+        env:
+          ASWF_VERSION: ${{ inputs.aswf_version }}
+        run: .github/ci-scripts/ci-start-container.bash
+
       - name: Dump environment diagnostics
         run: |
-          echo "=== nproc ==="
-          nproc
-          echo "=== /proc/cpuinfo ==="
-          cat /proc/cpuinfo
-          echo "=== env ==="
-          env | sort
-
-      # /__t is the GitHub Actions runner's own tool-cache, where actions
-      # like setup-python/setup-node/setup-go cache preinstalled SDKs. This
-      # workflow never uses any setup-* action, so it's dead weight (a few
-      # GB) toward the runner's disk budget. CY2026's larger dependency set
-      # (USD 26.3, gcc-toolset-14) leaves little headroom on the standard
-      # runner's disk, so reclaim this unconditionally before it matters.
-      - name: Free disk space — remove unused Actions tool-cache
-        run: |
-          echo "Before:"; du -sh /__t 2>/dev/null || true
-          rm -rf /__t/* 2>/dev/null || true
-          echo "After:"; du -sh /__t 2>/dev/null || true
-
-      # ${{ github.workspace }} is evaluated by the runner using the host
-      # path, but inside the container the workspace is mounted at a
-      # different path. Using $GITHUB_WORKSPACE here gives the
-      # container-internal path for all later steps.
-      - name: Set build directory path
-        run: |
-          PARENT=$(cd "$GITHUB_WORKSPACE/.." && pwd)
-          echo "BUILD_DIR=$PARENT/build" >> "$GITHUB_ENV"
-          echo "INSTALL_DIR=$PARENT/installs/openmoonray" >> "$GITHUB_ENV"
+          .github/ci-scripts/ci-exec.bash bash -c 'echo "=== nproc ==="; nproc; echo "=== /proc/cpuinfo ==="; cat /proc/cpuinfo; echo "=== container env ==="; env | sort'
 
       # Workaround: img-missing-system-libs — a handful of system libs used
       # by MoonRay aren't included in the ci-moonray image and must be
       # installed here.
       - name: Install missing system dependencies
-        run: |
-          dnf install -y epel-release 2>/dev/null || true
-          # --disablerepo=cuda: none of these packages come from the image's
-          # pre-enabled 'cuda' yum repo, so skipping its metadata refresh
-          # avoids spurious failures during upstream repo outages.
-          dnf install -y --disablerepo=cuda \
-            cppunit-devel \
-            libglvnd-devel \
-            blosc-devel \
-            libtiff-devel \
-            giflib-devel \
-            freetype-devel \
-            ccache
-          # Drop the downloaded-package cache; we never reinstall from it
-          # within this job, so it's pure disk overhead past this point.
-          dnf clean all
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-install-missing-deps.bash
 
       # Restores a compiler cache from the previous run on this variant, so
       # unchanged translation units don't have to be recompiled from
@@ -121,7 +86,7 @@ jobs:
       - name: Restore ccache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.CCACHE_DIR }}
+          path: ${{ env.HOST_CCACHE_DIR }}
           key: ccache-${{ inputs.cmake_preset }}-${{ steps.ccache_cache_keys.outputs.date }}
           restore-keys: ccache-${{ inputs.cmake_preset }}-
 
@@ -130,69 +95,24 @@ jobs:
       # explicitly and export *_DIR/*_ROOT variables so find_package never
       # has to guess.
       - name: Export CMake dep paths
-        run: |
-          find_cmake_dir() {
-            local name=$1; shift
-            local result
-            result=$(find /usr/local -name "${name}Config.cmake" -o -name "${name,,}-config.cmake" 2>/dev/null | head -1)
-            if [ -n "$result" ]; then
-              dirname "$result"
-            else
-              find / -maxdepth 8 -name "${name}Config.cmake" 2>/dev/null | head -1 | xargs -r dirname
-            fi
-          }
-
-          OIDN_DIR=$(find_cmake_dir OpenImageDenoise)
-          EMBREE_DIR=$(find_cmake_dir embree)
-
-          echo "=== CMake config locations ==="
-          echo "  OpenImageDenoise: ${OIDN_DIR:-NOT FOUND}"
-          echo "  embree:           ${EMBREE_DIR:-NOT FOUND}"
-          echo "  ispc:             /usr/local/bin/ispc (provided by image)"
-
-          {
-            echo "ASWF_CMAKE_PREFIX_PATH=/usr/local;/usr/local/x86_64"
-            echo "JsonCpp_ROOT=/usr/local"
-            echo "Log4cplus_ROOT=/usr/local"
-            echo "LIBMICROHTTPD_ROOT=/usr/local"
-            echo "Random123_ROOT=/usr/local"
-            echo "LUA_DIR=/usr/local"
-            echo "ISPC=/usr/local/bin/ispc"
-            { [ -n "$OIDN_DIR" ]   && echo "OpenImageDenoise_DIR=${OIDN_DIR}"; } || true
-            { [ -n "$EMBREE_DIR" ] && echo "embree_DIR=${EMBREE_DIR}";         } || true
-          } >> "$GITHUB_ENV"
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-export-cmake-paths.bash >> "$GITHUB_ENV"
 
       # Workaround: img-stale-conan-paths — some cmake files deployed into /usr/local
       # (including pxrConfig.cmake itself) retain stale absolute
       # /opt/conan_home/... paths from the image build environment. Rewrite
       # them to /usr/local, where the packages actually live at runtime.
       - name: Fix Conan artifacts in deployed cmake files
-        shell: bash
-        run: |
-          affected=$(grep -rl '/opt/conan_home/' /usr/local \
-                       --include='*.cmake' 2>/dev/null || true)
-          if [ -n "$affected" ]; then
-            count=$(echo "$affected" | wc -l)
-            echo "Found $count cmake file(s) with stale Conan paths"
-            echo "$affected" | while IFS= read -r f; do
-              sed -i -E 's|/opt/conan_home/[a-zA-Z0-9/_.-]+|/usr/local|g' "$f"
-            done
-            echo "Done"
-          else
-            echo "no stale paths found"
-          fi
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-fix-conan-artifacts.bash
 
       # The preset reads the env vars exported above. Also applies one more
       # workaround encoded directly in CMakeCIPresets.json (JSON has no
       # comment syntax, so noted here instead):
       #   img-opensubdiv-global-targets — CMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON,
       #            since OpenSubdiv's imported targets aren't declared GLOBAL
-      # Externalized into .github/ci-scripts/ so a contributor can reproduce
-      # this step locally inside an aswf/ci-moonray container.
       - name: Configure CMake
         env:
           CMAKE_PRESET: ${{ inputs.cmake_preset }}
-        run: .github/ci-scripts/ci-configure.bash
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-configure.bash
 
       # Workaround: bug-hvd-validate-ub — HVD_VALIDATE's null-pointer-offset UB (a pre-existing,
       # known bug) now fires as a hard UBSan abort during the MaterialX codegen
@@ -203,13 +123,13 @@ jobs:
         env:
           CMAKE_PRESET: ${{ inputs.cmake_preset }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
-        run: .github/ci-scripts/ci-build.bash
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-build.bash
 
       - name: Save ccache
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ env.CCACHE_DIR }}
+          path: ${{ env.HOST_CCACHE_DIR }}
           key: ccache-${{ inputs.cmake_preset }}-${{ steps.ccache_cache_keys.outputs.date }}
 
       # Skipped for the debug preset: GitHub-hosted runners only have 4
@@ -224,21 +144,13 @@ jobs:
       - name: Unit tests
         if: ${{ inputs.cmake_preset != 'aswf-ci-2025-debug' }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
-        run: |
-          ctest -L unit \
-                -E scenerdl2_common_grid_util_tests \
-                --test-dir "$BUILD_DIR" \
-                --output-on-failure \
-                --no-compress-output \
-                --timeout 1500 \
-                -j$(nproc)
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-unit-tests.bash
 
       # Object files are no longer needed once everything is linked: Install
       # just copies the already-built binaries/libraries, and ccache (saved
       # above) is the thing that actually speeds up future builds, not these
-      # files. Freeing them here reclaims real space on the standard
-      # runner's disk right before the step that's been failing (CY2026
-      # Release, whose larger dependency set leaves little headroom).
+      # files. BUILD_DIR is bind-mounted, so this can run directly on the
+      # host without going through docker exec.
       - name: Free disk space — remove build object files
         if: ${{ !inputs.skip_smoke_tests }}
         run: |
@@ -246,7 +158,9 @@ jobs:
           find "$BUILD_DIR" -name '*.o' -delete 2>/dev/null || true
           echo "After:"; du -sh "$BUILD_DIR" 2>/dev/null || true
 
-      # Diagnostic for triaging disk-space issues on the runner.
+      # Diagnostic for triaging disk-space issues on the runner. Runs on
+      # the host, which is now the authoritative view of real disk usage
+      # (the bare-runner rewrite's whole point) — no docker exec needed.
       - name: Disk usage before Install
         if: always()
         run: |
@@ -256,16 +170,8 @@ jobs:
           du -sh "$BUILD_DIR" 2>/dev/null || true
           echo "=== du -sh INSTALL_DIR ==="
           du -sh "${INSTALL_DIR:-$HOME}" 2>/dev/null || true
-          echo "=== mount (filesystems in play) ==="
-          mount | grep -E "on (/|/__w|/__t|/opt) " || true
-          echo "=== du -h --max-depth=1 / (top-level culprits) ==="
-          du -h --max-depth=1 / 2>&1 || true
-          echo "=== du -h --max-depth=2 /__w (workspace breakdown) ==="
-          du -h --max-depth=2 /__w 2>&1 || true
-          echo "=== du -h --max-depth=1 /opt (ccache/conan/etc) ==="
-          du -h --max-depth=1 /opt 2>&1 || true
-          echo "=== free -h ==="
-          free -h 2>/dev/null || true
+          echo "=== docker system df (container/image overhead) ==="
+          docker system df 2>/dev/null || true
 
       # Workaround: bug-hvd-validate-ub — under the sanitizer preset, Build's
       # MaterialX codegen step aborts on this bug before generating
@@ -275,8 +181,7 @@ jobs:
       - name: Install
         if: ${{ !inputs.skip_smoke_tests }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
-        run: |
-          cmake --install "$BUILD_DIR"
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-install.bash
 
       # Basic smoke tests: render two scenes with moonray and hdMoonray (via
       # usdrecord), to verify the core renderer is functional without GPU
@@ -287,19 +192,12 @@ jobs:
       - name: Smoke test — CPU render (rectangle)
         if: ${{ !inputs.skip_smoke_tests }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
-        run: |
-          source "$INSTALL_DIR/scripts/setup.sh"
-          moonray -exec_mode scalar -auto_affinity off -in testdata/rectangle.rdla -out /tmp/rectangle.jpg
-          moonray -exec_mode vector -auto_affinity off -in testdata/rectangle.rdla -out /tmp/rectangle.jpg
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-smoke-test-cpu.bash
 
       - name: Smoke test — USD hydra render (sphere)
         if: ${{ !inputs.skip_smoke_tests && !inputs.skip_hd_smoke_test }}
         continue-on-error: ${{ inputs.cmake_preset == 'aswf-ci-2025-sanitizer' }}
-        run: |
-          source "$INSTALL_DIR/scripts/setup.sh"
-          env USDIMAGINGGL_ENGINE_ENABLE_SCENE_INDEX=1 \
-            usdrecord -r Moonray --disableGpu --disableCameraLight -c medium \
-              testdata/sphere.usd /tmp/sphere.png
+        run: .github/ci-scripts/ci-exec.bash bash .github/ci-scripts/ci-smoke-test-hydra.bash
 
       - name: Upload render artifacts
         if: always()
@@ -307,13 +205,15 @@ jobs:
         with:
           name: renders-${{ inputs.cmake_preset }}-${{ github.sha }}
           path: |
-            /tmp/*.jpg
-            /tmp/*.png
+            ${{ env.RENDER_OUTPUT_DIR }}/*.jpg
+            ${{ env.RENDER_OUTPUT_DIR }}/*.png
           if-no-files-found: ignore
           retention-days: 7
 
       # Lets a failed run be triaged from the GitHub UI without needing to
       # re-run it: cmake's own config/error logs plus any ctest output.
+      # BUILD_DIR is bind-mounted, so these are directly readable from the
+      # host without going through docker exec.
       - name: Upload debug artifacts on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -326,3 +226,7 @@ jobs:
             ${{ env.BUILD_DIR }}/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Stop and remove build container
+        if: always()
+        run: docker rm -f "$CI_CONTAINER_NAME" || true

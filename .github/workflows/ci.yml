@@ -33,7 +33,7 @@ permissions: read-all
 jobs:
   cy2025-release:
     name: CY2025 Release
-    if: github.repository_owner == 'OpenMoonRay' && (github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-release')
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-release'
     uses: ./.github/workflows/build-moonray.yml
     with:
       aswf_version: "2025"
@@ -43,7 +43,7 @@ jobs:
 
   cy2025-debug:
     name: CY2025 Debug
-    if: github.repository_owner == 'OpenMoonRay' && (github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-debug')
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-debug'
     uses: ./.github/workflows/build-moonray.yml
     with:
       aswf_version: "2025"
@@ -53,7 +53,7 @@ jobs:
 
   cy2025-clang:
     name: CY2025 clang
-    if: github.repository_owner == 'OpenMoonRay' && (github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-clang')
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-clang'
     uses: ./.github/workflows/build-moonray.yml
     with:
       aswf_version: "2025"
@@ -64,7 +64,7 @@ jobs:
 
   cy2025-sanitizer:
     name: CY2025 Sanitizer
-    if: github.repository_owner == 'OpenMoonRay' && (github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-sanitizer')
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2025-sanitizer'
     uses: ./.github/workflows/build-moonray.yml
     with:
       aswf_version: "2025"
@@ -74,7 +74,7 @@ jobs:
 
   cy2026-release:
     name: CY2026 Release
-    if: github.repository_owner == 'OpenMoonRay' && (github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2026-release')
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'all' || inputs.variant == 'aswf-ci-2026-release'
     uses: ./.github/workflows/build-moonray.yml
     with:
       aswf_version: "2026"
