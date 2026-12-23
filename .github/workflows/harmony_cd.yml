@@ -4,6 +4,7 @@ on: workflow_dispatch
 
 jobs:
   call_workflow:
+    if: github.repository_owner == 'dwanim'
     uses: dwanim/.github/.github/workflows/Harmony_CICD.yml@master
     with:
       pipe_config: 'release'

@@ -108,6 +108,7 @@ concurrency:
 jobs:
   # Select independent container, host, and Houdini jobs under one build lock.
   plan:
+    if: github.repository_owner == 'dwanim'
     runs-on: [self-hosted]
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -143,7 +144,7 @@ jobs:
   # Needs podman on the runner.
   container:
     needs: plan
-    if: ${{ needs.plan.outputs.container_matrix != '{"include":[]}' }}
+    if: ${{ github.repository_owner == 'dwanim' && needs.plan.outputs.container_matrix != '{"include":[]}' }}
     name: Linux ${{ matrix.year }} (Rocky 9 container)
     strategy:
       fail-fast: false
@@ -185,7 +186,7 @@ jobs:
 
   superbuild:
     needs: plan
-    if: ${{ needs.plan.outputs.matrix != '{"include":[]}' }}
+    if: ${{ github.repository_owner == 'dwanim' && needs.plan.outputs.matrix != '{"include":[]}' }}
     name: ${{ matrix.os }} ${{ matrix.year }}${{ matrix.xpu && ' xpu' || '' }}
     strategy:
       fail-fast: false
@@ -267,7 +268,7 @@ jobs:
 
   houdini-macos:
     needs: plan
-    if: ${{ needs.plan.outputs.houdini_macos == 'true' }}
+    if: ${{ github.repository_owner == 'dwanim' && needs.plan.outputs.houdini_macos == 'true' }}
     name: Houdini 21 (macOS)
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 360
@@ -337,7 +338,7 @@ jobs:
   houdini-linux:
     needs: plan
     name: Houdini 21 (Rocky 9)
-    if: ${{ needs.plan.outputs.houdini_linux == 'true' }}
+    if: ${{ github.repository_owner == 'dwanim' && needs.plan.outputs.houdini_linux == 'true' }}
     runs-on: [self-hosted, Linux, X64, moonray-runner, moonray-houdini21]
     timeout-minutes: 360
     env:

@@ -29,6 +29,7 @@ env:
 
 jobs:
   MergeMessage:
+    if: github.repository_owner == 'dwanim'
     # Restrict to run on only those EL9 hosts that are rez hosts as well.
     runs-on: [EL9, rez]
     env:
@@ -40,6 +41,7 @@ jobs:
               -d '{"text": "'"${MESSAGE}"'"}'
 
   MergeAction:
+    if: github.repository_owner == 'dwanim'
     uses: dwanim/openmoonray/.github/workflows/SubmoduleUpdate.yml@main
     with:
       repo: "openmoonray_dwa"
