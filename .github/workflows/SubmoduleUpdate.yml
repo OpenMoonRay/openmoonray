@@ -20,6 +20,7 @@ on:
 
 jobs:
   Update:
+    if: github.repository_owner == 'dwanim'
     env:
       BART_CLOUD_TOKEN: ${{ secrets.BART_TOKEN }}
       BART_CLOUD_USER: ${{ secrets.BART_USER }}

@@ -28,6 +28,7 @@ env:
 
 jobs:
   CI_and_RATS:
+    if: github.repository_owner == 'dwanim'
     env:
       workspace: ${{ github.workspace }}
       retry_flags: --rerun-failed --output-on-failure
@@ -184,7 +185,7 @@ jobs:
 
   StatusMessage:
     needs: CI_and_RATS
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.repository_owner == 'dwanim' }}
     env:
       status: ${{ needs.CI_and_RATS.result == 'success' && 'green' || 'red' }}
     runs-on: [self-hosted, macOS]

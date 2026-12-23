@@ -163,4 +163,4 @@ and are largely DWA-internal (guarded by `if: github.repository_owner ==
 | `SubmoduleUpdate.yml` | Propagates submodule updates and triggers downstream CI/RATS (DWA-internal) |
 | `harmony_cd.yml` | Triggers the internal Harmony pipeline CD/rez release (DWA-internal) |
 | `mac_CI_rats.yml` | macOS/M3 CI + RATS, run on internally provisioned hosts (DWA-internal; see `building/MAINTAINERS.md#b029`) |
-| `validate_community_profiles.yml` | Manual-dispatch validation of the community build profiles on provisioned runners; has its own `B0NN` code scheme documented in `building/MAINTAINERS.md`, unrelated to the `IMG-`/`MR-`/`B-` codes above |
+| `validate_community_profiles.yml` | Manual-dispatch validation of the community build profiles on provisioned runners (DWA-internal; only tested on internal Rocky 9 hosts and one Mac, not yet validated on default GitHub-hosted runners); has its own `B0NN` code scheme documented in `building/MAINTAINERS.md`, unrelated to the `IMG-`/`MR-`/`B-` codes above |
